@@ -1,26 +1,40 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { applyControls, createCourts, snapshot } from './courts.mjs';
+import { applyControls, createCourts, JoinError, snapshot } from './courts.mjs';
+import { createRecords } from './records.mjs';
 
 const maxBody = 256;
 const maxInputsPerSecond = 50;
 const maxSilence = 12_000;
 const maxIdle = 120_000;
 
-export function createGameServer({ maxPlayers = 32, random = Math.random } = {}) {
+export function createGameServer({ maxPlayers = 32, random = Math.random, dbPath = ':memory:' } = {}) {
   if (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 256) {
     throw new Error('MAX_PLAYERS must be a whole number from 2 to 256.');
   }
-  const courts = createCourts({ random });
+  const records = createRecords({ path: dbPath });
+  const courts = createCourts({ random, records });
   const sessions = new Map();
   const server = createServer({ requestTimeout: 10_000 }, (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     const path = request.url.split('?')[0];
+    if (path === '/api/online/records') {
+      if (request.method !== 'GET') return response.writeHead(405).end();
+      if (!isSameOrigin(request.headers)) return response.writeHead(403).end();
+      try {
+        const playerId = records.identify(request, response);
+        sendJson(response, 200, records.get(playerId));
+      } catch (error) {
+        console.error('Unable to read player records', error.code);
+        sendJson(response, 503, { error: 'Records are unavailable. Please try again later.' });
+      }
+      return;
+    }
     if (path === '/api/online/join' || path === '/api/online/input') {
       readControls(request, response, data => {
-        if (path === '/api/online/join') join(response);
+        if (path === '/api/online/join') join(request, response, data);
         else receiveInput(response, data);
       });
       return;
@@ -29,12 +43,21 @@ export function createGameServer({ maxPlayers = 32, random = Math.random } = {})
     else response.writeHead(405).end();
   });
 
-  function join(response) {
-    if (sessions.size >= maxPlayers) return response.writeHead(503).end();
+  function join(request, response, profile) {
+    if (sessions.size >= maxPlayers) return sendJson(response, 503, { error: 'Courts are full. Try again shortly.' });
+    let player;
+    try {
+      const playerId = records.identify(request, response);
+      player = courts.join(profile, playerId);
+    } catch (error) {
+      if (error instanceof JoinError) return sendJson(response, error.status, { error: error.message });
+      console.error('Unable to join court', error.code);
+      return sendJson(response, 503, { error: 'Courts are unavailable. Try again later.' });
+    }
     const id = randomUUID();
     const now = performance.now();
     const session = {
-      player: courts.join(), response, sequence: 0, sent: {},
+      player, response, sequence: 0, sent: {},
       lastInput: now, lastAction: now, windowStart: now, count: 0
     };
     sessions.set(id, session);
@@ -51,7 +74,7 @@ export function createGameServer({ maxPlayers = 32, random = Math.random } = {})
     publishState(session);
   }
 
-  function receiveInput(response, { id, sequence, intent, dash = 0 }) {
+  function receiveInput(response, { id, sequence, intent, dash = 0, ability = false }) {
     const session = sessions.get(id);
     if (!session) return response.writeHead(410).end();
     const now = performance.now();
@@ -62,15 +85,15 @@ export function createGameServer({ maxPlayers = 32, random = Math.random } = {})
     if (++session.count > maxInputsPerSecond) return response.writeHead(429).end();
     const directions = [-1, 0, 1];
     if (!Number.isSafeInteger(sequence) || sequence < 1 ||
-        !directions.includes(intent) || !directions.includes(dash)) {
+        !directions.includes(intent) || !directions.includes(dash) || typeof ability !== 'boolean') {
       return response.writeHead(400).end();
     }
     // Input requests may arrive out of order. A late keydown must not undo a release.
     if (sequence > session.sequence) {
       session.sequence = sequence;
       session.lastInput = now;
-      if (intent !== session.player.intent || dash) session.lastAction = now;
-      applyControls(session.player, intent, dash);
+      if (intent !== session.player.intent || dash || ability) session.lastAction = now;
+      applyControls(session.player, intent, dash, ability);
     }
     response.writeHead(204).end();
   }
@@ -101,9 +124,17 @@ export function createGameServer({ maxPlayers = 32, random = Math.random } = {})
 
   const clock = setInterval(tick, 20);
   clock.unref();
-  server.on('close', () => clearInterval(clock));
+  server.on('close', () => {
+    clearInterval(clock);
+    records.close();
+  });
   server.maxConnections = maxPlayers * 5;
   return server;
+}
+
+function sendJson(response, status, data) {
+  const body = JSON.stringify(data);
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(body);
 }
 
 function sendFrame(response, frame) {

@@ -33,6 +33,11 @@ export function createInput(target, {
       if (!repeat) onAction?.('pause');
       return;
     }
+    if (code === 'KeyE' && isPlaying()) {
+      event.preventDefault();
+      if (!repeat) onAction?.('ability');
+      return;
+    }
     if (code === 'Space' && isPlaying() && event.target?.tagName !== 'BUTTON') {
       event.preventDefault();
       onAction?.('swing');

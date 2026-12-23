@@ -64,6 +64,7 @@ test('the result stays visible for both players, then a clean rematch begins', (
   const left = courts.join();
   const right = courts.join();
   const previous = snapshot(left).match;
+  courts.advance(2);
   applyControls(right, 1, 0);
   previous.serveRemaining = 0;
   previous.scores.left = 1;
@@ -91,7 +92,7 @@ async function startCourt(t) {
 }
 
 async function waitFor(check) {
-  const deadline = performance.now() + 3000;
+  const deadline = performance.now() + 5000;
   while (!check()) {
     if (performance.now() > deadline) assert.fail('Timed out waiting for a live court update');
     await delay(20);
@@ -116,6 +117,7 @@ test('two live network clients control their own paddles and leave without a sta
   assert.equal(left.frame.side, 'left');
   assert.equal(right.frame.side, 'right');
 
+  await waitFor(() => left.frame.introRemaining === 0 && right.frame.introRemaining === 0);
   const opening = left.frame.match;
   const start = opening.left.y;
   left.send(-1);
@@ -128,6 +130,10 @@ test('two live network clients control their own paddles and leave without a sta
   assert.equal(left.frame.match.left.height, opening.left.height);
   await waitFor(() => !left.frame.match.serveRemaining && !right.frame.match.serveRemaining);
   assert.equal(left.frame.match.serveVelocity, null);
+  assert.equal(right.frame.match.left.abilityReady, true);
+  left.ability();
+  await waitFor(() => right.frame.match.left.abilityReady === false);
+  assert.equal(right.frame.match.right.abilityReady, true);
   right.dash(-1);
   await waitFor(() => left.frame.match.right.recoveryRemaining > 0);
   assert.equal(left.frame.match.left.recoveryRemaining, 0);
@@ -137,6 +143,9 @@ test('two live network clients control their own paddles and leave without a sta
   assert.equal(full.status, 503);
   right.close();
   await waitFor(() => left.frame.opponent === 'bot');
+  assert.equal(left.frame.match.right.letter, null);
+  assert.equal(left.frame.match.right.abilityReady, false);
+  assert.equal(left.frame.match.left.letter, 'J');
   const next = join();
   await waitFor(() => next.frame?.side === 'right');
   assert.deepEqual(errors, []);
@@ -158,6 +167,7 @@ test('the online endpoint enforces origin, size, session and movement constraint
   const { id } = JSON.parse(new TextDecoder().decode(value).split('\n')[0]);
   assert.equal((await post('input', { id, sequence: 1, intent: 25 })).status, 400);
   assert.equal((await post('input', { id, sequence: 2, intent: 0, dash: -99 })).status, 400);
-  assert.equal((await post('input', { id, sequence: 3, intent: 0 })).status, 204);
+  assert.equal((await post('input', { id, sequence: 3, intent: 0, ability: 'yes' })).status, 400);
+  assert.equal((await post('input', { id, sequence: 3, intent: 0, ability: true })).status, 204);
   await reader.cancel();
 });

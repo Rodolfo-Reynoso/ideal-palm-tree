@@ -1,4 +1,5 @@
 import { createRallyPowers } from './powers.mjs';
+import { createLetterPowers } from './letters.mjs';
 import { createOpponent } from './opponent.mjs';
 export { botIntent } from './opponent.mjs';
 
@@ -28,7 +29,7 @@ function circleContact(ball, rect, touching = false) {
 }
 
 export function createMatch({
-  targetScore = 2, random = Math.random, practice = false, power = 'grow', difficulty = 'normal',
+  targetScore = 2, random = Math.random, practice = false, power = 'grow', difficulty = 'normal', letters = null,
 } = {}) {
   const contacts = new Set();
   const bots = { left: createOpponent(difficulty), right: createOpponent(difficulty) };
@@ -40,14 +41,18 @@ export function createMatch({
     scores: { left: 0, right: 0 }, targetScore, winner: null, practice, leftReturns: 0,
     serveRemaining: 0, serveVelocity: null, lastPaddle: null, obstacleContact: false };
 
-  const powers = createRallyPowers(state, { width: WIDTH, height: HEIGHT });
+  const court = { width: WIDTH, height: HEIGHT };
+  const powers = createRallyPowers(state, court);
+  const initials = letters && !practice ? createLetterPowers(state, letters, court, powers) : null;
   powers.prepareServe();
 
   function serve() {
     contacts.clear();
     bots.left.reset();
     bots.right.reset();
+    initials?.reset();
     powers.prepareServe();
+    if (initials) refreshPaddleSizes();
     Object.assign(state.ball, { x: (WIDTH - state.ball.width) / 2,
       y: (HEIGHT - state.ball.height) / 2, vx: 0, vy: 0 });
     // Pick once before the countdown so the cue and actual launch agree.
@@ -93,7 +98,10 @@ export function createMatch({
     else if (name === 'pause' && state.phase === 'playing') state.phase = 'paused';
     else if (name === 'resume' && state.phase === 'paused') state.phase = 'playing';
     else if (name === 'restart') restart();
-    else powers.activate(name, side);
+    else if (name === 'ability' && initials) {
+      initials.activate(side);
+      refreshPaddleSizes();
+    } else powers.activate(name, side);
   }
 
   function point(side) {
@@ -101,11 +109,31 @@ export function createMatch({
     state.scores[side]++;
     if (state.scores[side] >= state.targetScore) {
       state.winner = side;
+      initials?.reset();
+      if (initials) refreshPaddleSizes();
       state.phase = 'ended';
       state.ball.vx = state.ball.vy = 0;
       state.serveRemaining = 0;
       state.serveVelocity = null;
     } else serve();
+  }
+
+  function setLetter(side, letter) {
+    if (!initials || (side !== 'left' && side !== 'right')) return;
+    initials.setLetter(side, letter);
+    refreshPaddleSizes();
+  }
+
+  function refreshPaddleSizes() {
+    sizePaddle('left');
+    sizePaddle('right');
+  }
+
+  function sizePaddle(side) {
+    const paddle = state[side];
+    const base = BASE_HEIGHT * (paddle.boostRemaining > 0 ? 1.5 : 1);
+    const height = base * (initials?.reach(side) ?? 1);
+    if (paddle.height !== height) resizePaddle(paddle, height);
   }
 
   function movePaddle(side, controller, dt) {
@@ -115,9 +143,11 @@ export function createMatch({
     const speed = controller ? PLAYER_SPEED : bot.speed;
     if (p.boostRemaining > 0) {
       p.boostRemaining = Math.max(0, p.boostRemaining - dt);
-      if (!p.boostRemaining) resizePaddle(p, BASE_HEIGHT);
     }
-    const distance = powers.travel(p, clamp(intent, -1, 1) * speed, dt);
+    sizePaddle(side);
+    const input = clamp(intent, -1, 1) * speed;
+    const velocity = initials ? initials.velocity(side, input) : input;
+    const distance = powers.travel(p, velocity, dt);
     p.y = clamp(p.y + distance, 0, HEIGHT - p.height);
   }
 
@@ -140,6 +170,7 @@ export function createMatch({
     if (side === 'left' && !contacts.has(side)) state.leftReturns++;
     b.vx = Math.cos(angle) * speed * (side === 'left' ? 1 : -1);
     b.vy = Math.sin(angle) * speed;
+    initials?.onReturn(side);
     contacts.add(side);
     state.lastPaddle = side;
   }
@@ -160,6 +191,7 @@ export function createMatch({
     b.y = side === 'top' ? 0 : HEIGHT - b.height;
     if (!incoming) return;
     b.vy = -b.vy;
+    initials?.onBounce('wall');
     if (!contacts.has(side)) increaseBallSpeed();
     contacts.add(side);
   }
@@ -189,6 +221,7 @@ export function createMatch({
     if (face === 'bottom') { b.y = o.y + o.height; b.vy = Math.abs(b.vy); }
     if (face === 'left') { b.x = o.x - b.width; b.vx = -Math.abs(b.vx); }
     if (face === 'right') { b.x = o.x + o.width; b.vx = Math.abs(b.vx); }
+    initials?.onBounce('block');
     increaseBallSpeed();
     o.hits--;
     if (o.hits) return;
@@ -196,7 +229,7 @@ export function createMatch({
     if (!state.lastPaddle) return;
     const paddle = state[state.lastPaddle];
     paddle.boostRemaining = 15;
-    resizePaddle(paddle, BASE_HEIGHT * 1.5);
+    sizePaddle(state.lastPaddle);
     powers.announce('Paddle +50%');
   }
 
@@ -215,6 +248,7 @@ export function createMatch({
   function tick(dt, { left = stationary, right = null }) {
     if (state.phase !== 'playing') return;
     powers.step(dt);
+    initials?.step(dt);
     movePaddle('left', left, dt);
     movePaddle('right', right, dt);
     if (state.serveRemaining > 0) {
@@ -223,6 +257,7 @@ export function createMatch({
         Object.assign(state.ball, state.serveVelocity);
         state.serveVelocity = null;
         powers.launchDecoys();
+        initials?.launch();
       }
       return;
     }
@@ -257,5 +292,5 @@ export function createMatch({
       remaining -= dt;
     }
   }
-  return { state, action, step };
+  return { state, action, step, setLetter };
 }

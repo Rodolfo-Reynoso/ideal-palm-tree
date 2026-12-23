@@ -42,5 +42,9 @@ export function createSound(preferences) {
     else if (previous.vx * sample.vx < 0 || previous.vy * sample.vy < 0) tone(sample.vx < 0 ? 375 : 570, 0.1);
   }
 
-  return { unlock, watch, select: () => tone(690), reset: () => { last = null; } };
+  function challenger() {
+    [196, 294, 392, 587, 784].forEach((note, i) => tone(note, 0.25, i * 0.075, 'triangle'));
+  }
+
+  return { unlock, watch, challenger, select: () => tone(690), reset: () => { last = null; } };
 }

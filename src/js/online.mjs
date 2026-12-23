@@ -1,9 +1,9 @@
 // A court sends one private session id followed by authoritative game snapshots.
 // Only input travels in the other direction. Leaving cancels the entire session.
-export function connectOnline({ onState, onError }, request = fetch) {
+export function connectOnline({ onState, onError, profile = {} }, request = fetch) {
   const session = new AbortController();
   let id, sequence = 0;
-  let intent = 0, pendingDash = 0;
+  let intent = 0, pendingDash = 0, pendingPower = false;
   let lastInput = 0, lastFrame = performance.now();
   let queuedInput;
   const heartbeat = setInterval(checkConnection, 300);
@@ -25,13 +25,17 @@ export function connectOnline({ onState, onError }, request = fetch) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       signal: session.signal, body: JSON.stringify(data)
     });
-    if (response.status === 503) throw new Error('Courts are full. Try again shortly.');
-    if (!response.ok) throw new Error('Online play is unavailable. Try joining again.');
+    if (!response.ok) {
+      const reason = await response.json().catch(() => null);
+      if (reason?.error) throw new Error(reason.error);
+      if (response.status === 503) throw new Error('Courts are full. Try again shortly.');
+      throw new Error('Online play is unavailable. Try joining again.');
+    }
     return response;
   }
 
   async function listen() {
-    const response = await post('join', {});
+    const response = await post('join', profile);
     if (!response.headers.get('content-type')?.startsWith('application/x-ndjson')) {
       throw new Error('This host does not have an online court.');
     }
@@ -74,7 +78,8 @@ export function connectOnline({ onState, onError }, request = fetch) {
     queuedInput = setTimeout(() => {
       queuedInput = undefined;
       lastInput = performance.now();
-      post('input', { id, sequence: ++sequence, intent, dash: pendingDash }).catch(disconnect);
+      post('input', { id, sequence: ++sequence, intent, dash: pendingDash, ability: pendingPower }).catch(disconnect);
+      pendingPower = false;
       pendingDash = 0;
     }, delay);
   }
@@ -91,8 +96,13 @@ export function connectOnline({ onState, onError }, request = fetch) {
     queueInput();
   }
 
+  function ability() {
+    pendingPower = true;
+    queueInput();
+  }
+
   listen().catch(disconnect);
-  return { send, dash, close };
+  return { send, dash, ability, close };
 }
 
 function applyChanges(previous, patch) {

@@ -10,6 +10,10 @@ ExecStart=/opt/johnpong/runtime/bin/node --max-old-space-size=64 server/index.mj
 Environment=HOST=127.0.0.1
 Environment=PORT=3108
 Environment=MAX_PLAYERS=32
+StateDirectory=johnpong
+StateDirectoryMode=0700
+Environment=JOHN_PONG_DB=/var/lib/johnpong/players.sqlite
+UMask=0077
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes

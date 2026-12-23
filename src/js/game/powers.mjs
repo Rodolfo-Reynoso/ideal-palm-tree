@@ -46,8 +46,22 @@ export function createRallyPowers(state, court) {
     }
   }
 
+  function setGiant(seconds) {
+    state.giantRemaining = seconds;
+    resizeBall(state.ball, seconds ? BALL_SIZE * 2 : BALL_SIZE);
+    state.ball.y = Math.max(0, Math.min(state.ball.y, court.height - state.ball.height));
+  }
+
   function launchDecoys() {
-    if (!enabled('decoy')) return;
+    if (enabled('decoy')) spawnDecoys(12);
+  }
+
+  function spawnDecoys(seconds) {
+    state.decoyRemaining = seconds;
+    if (!seconds) {
+      state.decoys = [];
+      return;
+    }
     const { ball } = state;
     const heading = Math.atan2(ball.vy, ball.vx);
     const speed = Math.hypot(ball.vx, ball.vy);
@@ -55,7 +69,6 @@ export function createRallyPowers(state, court) {
     state.decoys = [-0.44, 0.44].map(offset => ({
       ...ball, vx: speed * Math.cos(heading + offset), vy: speed * Math.sin(heading + offset),
     }));
-    state.decoyRemaining = 12;
   }
 
   function activate(name, side) {
@@ -77,7 +90,8 @@ export function createRallyPowers(state, court) {
     const burst = Math.min(dt, paddle.dashRemaining);
     if (burst) {
       paddle.dashRemaining = countdown(paddle.dashRemaining, burst);
-      if (!paddle.dashRemaining) paddle.recoveryRemaining = 1;
+      const quickstep = paddle.letter === 'Q' && paddle.abilityRemaining > 0;
+      if (!paddle.dashRemaining && !quickstep) paddle.recoveryRemaining = 1;
     }
     const movement = dt - burst;
     const recovery = Math.min(movement, paddle.recoveryRemaining);
@@ -133,5 +147,5 @@ export function createRallyPowers(state, court) {
     return { angle: angle + spin, speed };
   }
 
-  return { prepareServe, launchDecoys, activate, travel, step, announce, returnShot };
+  return { prepareServe, launchDecoys, spawnDecoys, setGiant, activate, travel, step, announce, returnShot };
 }

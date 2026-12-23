@@ -1,6 +1,7 @@
 import archivoLicense from '@fontsource/archivo-black/LICENSE';
 import barlowLicense from '@fontsource/barlow-condensed/LICENSE';
 import spaceLicense from '@fontsource/space-grotesk/LICENSE';
+import { abilities } from './game/letters.mjs';
 import { chapters, freePlayRules } from './game/story.mjs';
 
 export const get = id => document.getElementById(id);
@@ -22,11 +23,13 @@ export function updateMenu({ cleared, difficulty, sound }) {
   get('audio').querySelector('use').setAttribute('href', sound ? '#sound' : '#muted');
 }
 
-function openModal(tag, title) {
+export function openModal(tag, title) {
+  get('modal').removeAttribute('data-view');
   setText('modal-tag', tag);
   setText('modal-title', title);
   get('modal-content').replaceChildren();
-  get('modal').showModal();
+  if (!get('modal').open) get('modal').showModal();
+  get('modal').scrollTop = 0;
   return get('modal-content');
 }
 
@@ -35,6 +38,8 @@ export function showHelp() {
   const sections = [
     ['Pong', 'Move with W / S or ↑ / ↓. Aim a return with the edge of the paddle. Double-tap a direction or hold it and press Shift to dash. You move at half speed for a second afterward.'],
     ['Special moves', 'Break the gold block for a 15-second growth boost. In Dingers and All powers, press Space just before contact. Aim straight to avoid a foul. Only solid balls score.'],
+    ['Letter powers', 'Pick an initial in Play online or Free play → Letter practice. Press E or tap Power once per rally after the serve. The gold block is a separate boost.'],
+    ['Online play', 'Join a public court or create a private one. Share the code or copy the link while you’re on court. Both players need to move in a match for the result to count.'],
     ['JoB & OH⁻', 'Move with A / D or ← / →. A centered catch aims at a target. Hit with the edges to steer.'],
     ['Touch and mouse', 'Hold a direction button or drag on the court. Dash while moving, or stand still to dash toward the ball. Tap Swing just before a return.'],
     ['Game controls', 'Enter continues dialogue. P or Esc pauses solo play. Wins unlock chapters on this device. Online matches keep running while you’re away.'],
@@ -80,19 +85,12 @@ export function showChapters(cleared, choose) {
   content.querySelectorAll('button')[Math.min(cleared, chapters.length - 1)].focus();
 }
 
-export function showRules(choose) {
+export function showRules(choose, practice) {
   const content = openModal('Free play', 'Pick a rule');
+  addOption(content, 'Letter practice', '27 powers', practice);
   for (const [power, [name]] of Object.entries(freePlayRules)) {
     addOption(content, name, power === 'mix' ? 'First to 3' : 'First to 2', () => choose(power));
   }
-}
-
-export function showOnline(join) {
-  const content = openModal('Online', 'Drop-in match');
-  const text = document.createElement('p');
-  text.textContent = 'Start against a bot. When another player joins, the next point starts a fresh match at 0–0. First to two wins. If someone leaves, a bot steps in.';
-  content.append(text);
-  addOption(content, 'Join court', 'Play →', join);
 }
 
 export function showPanel({ tag, title, copy, label, action, extra, alternate, speaker }) {
@@ -179,14 +177,21 @@ export function updateSidebar(level, mode, chapter, practice) {
 export function effectText(state, side) {
   if (state.kind || state.practice) return '';
   const paddle = state[side];
+  const rival = state[side === 'left' ? 'right' : 'left'];
   const effects = [];
-  if (state.notice) effects.push(state.notice);
+  const rivalMove = abilities[rival.letter];
+  const showingRival = rivalMove && (rival.abilityArmed || rival.abilityRemaining > 0);
+  if (state.notice && !(showingRival && state.notice === rival.letter + ' · ' + rivalMove.name)) effects.push(state.notice);
+  if (showingRival) {
+    const status = rival.abilityArmed ? 'armed' : Math.ceil(rival.abilityRemaining) + 's';
+    effects.push('Rival ' + rivalMove.name + ' ' + status);
+  }
   if (paddle.swingRemaining) effects.push('Swing!');
   else if (paddle.dingerReady) effects.push('Swing ready');
   else if (paddle.swingCooldown) effects.push('Recharging');
   if (paddle.recoveryRemaining) effects.push('Recovering');
   for (const [name, seconds] of [
-    ['Growth', paddle.boostRemaining], ['Rival growth', state[side === 'left' ? 'right' : 'left'].boostRemaining],
+    ['Growth', paddle.boostRemaining], ['Rival growth', rival.boostRemaining],
     ['Giant', state.giantRemaining], ['Spin', paddle.spinRemaining], ['Fakes', state.decoyRemaining],
   ]) if (seconds > 0) effects.push(name + ' ' + Math.ceil(seconds) + 's');
   return effects.join(' · ');

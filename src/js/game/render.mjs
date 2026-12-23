@@ -40,7 +40,7 @@ function paintCourt(c, level) {
 function drawPaddle(c, paddle, letter, ink) {
   const midX = paddle.x + paddle.width / 2;
   const midY = paddle.y + paddle.height / 2;
-  const powered = paddle.swingRemaining || paddle.dashRemaining || paddle.boostRemaining;
+  const powered = paddle.swingRemaining || paddle.dashRemaining || paddle.boostRemaining || paddle.abilityArmed || paddle.abilityRemaining;
   const color = powered ? yellow : ink;
   if (paddle.swingRemaining || paddle.dashRemaining) {
     c.shadowColor = color;
@@ -63,7 +63,24 @@ function drawPaddle(c, paddle, letter, ink) {
   }
 }
 
-function drawRally(c, state, level, { showOpponent, showScores, showObstacle }) {
+function drawPlayerLabel(c, player, seat, mine, paddle) {
+  const color = seat === 'left' ? '#ff9784' : sky;
+  const x = seat === 'left' ? 112 : WIDTH - 112;
+  label(c, player.name, x, 39, 28, paper, 180);
+  const badge = mine ? 'YOU' : player.bot ? 'BOT' : 'RIVAL';
+  label(c, badge + '  /  ' + player.letter, x, 71, 21, color, 180);
+  if (paddle.abilityReady || paddle.abilityArmed || paddle.abilityRemaining) {
+    c.fillStyle = paddle.abilityReady ? color : yellow;
+    c.fillRect(x - 26, 89, 52, 4);
+  }
+}
+
+function drawRally(c, state, level, { showOpponent, showScores, showObstacle, players, side }) {
+  if (players) {
+    for (const seat of ['left', 'right']) {
+      drawPlayerLabel(c, players[seat], seat, side === seat && !players[seat].bot, state[seat]);
+    }
+  }
   if (showScores) {
     label(c, state.scores.left, 253, 60, 72, '#ff9784');
     label(c, state.scores.right, 397, 60, 72, sky);
@@ -76,8 +93,8 @@ function drawRally(c, state, level, { showOpponent, showScores, showObstacle }) 
       c.fillRect(block.x + 14 + 23 * i, block.y + 8, 16, 12);
     }
   }
-  drawPaddle(c, state.left, level.playerInitial || 'J', orange);
-  if (showOpponent) drawPaddle(c, state.right, level.opponentInitial, sky);
+  drawPaddle(c, state.left, players?.left.letter || level.playerInitial || 'J', orange);
+  if (showOpponent) drawPaddle(c, state.right, players?.right.letter || level.opponentInitial, sky);
 }
 
 function drawPackages(c, bricks) {
@@ -187,7 +204,7 @@ export function render(c, state, level, options = {}) {
   c.save();
   paintCourt(c, level);
   if (state.kind) drawArcade(c, state);
-  else drawRally(c, state, level, { showOpponent, showScores, showObstacle });
+  else drawRally(c, state, level, { showOpponent, showScores, showObstacle, players: options.players, side: options.side });
   if (showBall) {
     for (const fake of state.decoys || []) drawBall(c, fake, true);
     if (options.motion) drawMotion(c, state.ball, state.dingerSide);

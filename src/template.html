@@ -9,6 +9,7 @@
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
@@ -42,13 +43,26 @@
         <button class="game-button primary" id="story"><svg><use href="#play"/></svg><span>Story mode</span><svg><use href="#arrow"/></svg></button>
         <button class="game-button" id="choose-free"><svg><use href="#free"/></svg>Free play<svg><use href="#arrow"/></svg></button>
         <button class="game-button" id="choose-online"><svg><use href="#globe"/></svg>Play online<svg><use href="#arrow"/></svg></button>
-        <button class="plain chapter-link" id="chapters"><svg><use href="#book"/></svg>Chapters <span id="tally"></span></button>
+        <div class="library">
+          <button class="plain chapter-link" id="chapters"><svg><use href="#book"/></svg>Chapters <span id="tally"></span></button>
+          <button class="plain" id="rankings"><svg><use href="#cup"/></svg>Leaderboard</button>
+        </div>
       </div>
     </div>
   </section>
   <section class="game" id="game" hidden aria-label="Game court">
     <div class="court">
       <canvas class="canvas" width="650" height="650" aria-label="John Pong game court"></canvas>
+      <div id="entrance" role="status" hidden>
+        <div class="matchup">
+          <div class="headline">A new challenger<br>has appeared!</div>
+          <div class="versus">
+            <div class="entrant"><b id="ace-left"></b><strong id="alias-left"></strong><small id="move-left"></small></div>
+            <span>VS</span>
+            <div class="entrant"><b id="ace-right"></b><strong id="alias-right"></strong><small id="move-right"></small></div>
+          </div>
+        </div>
+      </div>
       <div id="panel" class="panel" hidden>
         <div class="card">
           <span class="tag" id="kicker"></span>
@@ -65,8 +79,21 @@
         <h2 id="chapter-title"></h2>
         <span id="subtitle"></span>
       </div>
+      <div id="invitation" hidden>
+        <button id="copy-link" class="square">Copy link</button>
+        <span>Private code</span>
+        <strong id="room-code"></strong>
+        <input id="link-text" readonly aria-label="Invitation link" hidden>
+      </div>
       <div class="instructions">
         <p id="objective"></p>
+        <div id="power-readout" hidden>
+          <button class="game-button primary" id="activate">
+            <span id="ability-name"></span><span id="power-key">E</span>
+          </button>
+          <strong id="touch-move"></strong>
+          <span id="ability-hint"></span>
+        </div>
         <div id="bindings"></div>
         <p id="active-effects" aria-live="off"></p>
       </div>
@@ -74,6 +101,7 @@
         <button id="negative" class="square" aria-label="Move up">↑</button>
         <button id="positive" class="square" aria-label="Move down">↓</button>
         <button id="boost" class="square">Dash</button>
+        <button id="power-touch" class="square" hidden>Power</button>
         <button id="swing" class="square" hidden>Swing</button>
       </div>
       <div class="court-actions">
@@ -91,6 +119,33 @@
   <div class="pattern" aria-hidden="true"></div>
   <span class="record" id="record"></span>
 </footer>
+<template id="player-entry">
+  <form id="profile" autocomplete="off">
+    <label class="profile-label" for="nickname">Nickname <small>Optional</small></label>
+    <input id="nickname" maxlength="16" placeholder="Guest" autocapitalize="words" spellcheck="false">
+    <div class="letter-legend">
+      <strong>Choose your letter</strong>
+      <button type="button" id="from-name" class="text-link">Use initials</button>
+    </div>
+    <div id="roster" role="group" aria-label="Choose a letter"></div>
+    <div id="signature" role="status">
+      <b id="picked"></b>
+      <div><strong id="power-title"></strong><p id="power-description"></p></div>
+    </div>
+    <div id="code-entry" hidden>
+      <label class="profile-label" for="invite-code">Room code</label>
+      <input id="invite-code" maxlength="12" spellcheck="false" autocapitalize="characters" placeholder="8 characters">
+    </div>
+    <p id="privacy"></p>
+    <p id="entry-error" role="alert" hidden></p>
+    <button type="submit" class="game-button primary" id="play-now"></button>
+    <div id="room-buttons">
+      <button type="button" class="option" id="host-room">Create room</button>
+      <button type="button" class="option" id="join-code">Enter code</button>
+    </div>
+    <button type="button" class="plain" id="back-online" hidden>← Back to Quick Play</button>
+  </form>
+</template>
 <dialog id="modal" aria-labelledby="modal-title">
   <button class="square close" id="close" aria-label="Close"><svg><use href="#x"/></svg></button>
   <span class="tag" id="modal-tag"></span>

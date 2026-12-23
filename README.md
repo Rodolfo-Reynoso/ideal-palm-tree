@@ -17,7 +17,15 @@ A letter called J is missing the rest of a name. Play six chapters, try a rule i
 
 Move with W/S or the up/down arrows. Double-tap a direction or hold it and press Shift to dash. The burst costs one second of half-speed recovery. Space swings on the courts that allow it. In JoB and OH⁻ use A/D or left/right. A central hit aims at a target and an edge hit steers. Dragging on the court or using the touch controls also works.
 
-Press Enter to advance dialogue and P or Escape to pause a solo match. Losing lets you retry the chapter. Wins unlock the next chapter. Use Chapters to replay earlier ones. Free Play offers seven rules and does not change story progress. Add `?debug` to see measured ball velocity.
+Press Enter to advance dialogue and P or Escape to pause a solo match. Losing lets you retry the chapter. Wins unlock the next chapter. Use Chapters to replay earlier ones. Free Play offers seven rules and Letter practice. It leaves story progress alone. Add `?debug` to see measured ball velocity.
+
+## Play online
+
+- **Quick Play** starts you against a bot if a public seat is empty. A new challenger takes the bot’s place between points. Both screens introduce the players for two seconds and the human match starts at 0–0. A third player finds a different court. A bot fills in when someone leaves.
+- **Create room** gives you a private court. Copy the invite link or share the eight-character code. Anyone with it can fill an open seat. The room closes when the last person leaves. A bot plays while you wait.
+- **Pick your player** with an optional nickname up to 16 characters. Choose a first or last initial or select any of A–Z and Ñ. The guest defaults are J on the left and N on the right. The court labels your side even when both players use the same letter.
+- **Use a power** with E or the Power button once per rally after the serve. Some moves act immediately. An armed move fires on your next return. Try all 27 provisional moves in Free Play → Letter practice. The gold block works separately.
+- **Leaderboard** shows your Quick Play record, the public top 10 and your separate private totals. Both players must move and finish a first-to-two match using separate browser profiles. Public rankings sort by wins, best streak and point difference. Use an alias because your last ranked nickname and letter are public. The server recognizes this browser with a signed one-year cookie. Clearing it or changing devices starts a separate record.
 
 ## Run locally
 
@@ -29,7 +37,7 @@ npm test
 npm start
 ```
 
-Open http://127.0.0.1:8080. Start builds the production client and serves both static files and online courts. The server accepts HOST, PORT and MAX_PLAYERS. For development, leave this server running and start `npm run dev` in a second terminal. The development client on port 8081 proxies online requests to port 8080.
+Open http://127.0.0.1:8080. Start builds the production client and serves both static files and online courts. Configure the server with HOST, PORT, MAX_PLAYERS (default 32) and JOHN_PONG_DB (default `data/players.sqlite`). Use a writable persistent location outside the web root. Tests use isolated databases. For development, leave this server running and start `npm run dev` in a second terminal. The development client on port 8081 proxies online requests to port 8080.
 
 `npm run test:browser` needs Chrome installed or a supported Playwright browser channel set with BROWSER_CHANNEL. It builds the game and checks the actual canvas, story controls, small layouts and two browser sessions against a temporary loopback server.
 
@@ -38,6 +46,7 @@ Open http://127.0.0.1:8080. Start builds the production client and serves both s
 - Chapter definitions and Free Play rules live in `src/js/game/story.mjs`. The campaign in `intro.mjs` chooses a court, pauses for dialogue and handles retries and clears.
 - `match.mjs` controls the rally. `powers.mjs` manages timed abilities and `opponent.mjs` samples the ball at difficulty-dependent intervals. `arcade.mjs` drives the parcel and boss encounters.
 - `render.mjs` draws the game. `interface.mjs` supplies the menu and scene content. `index.js` connects browser controls, sound, progress and network sessions.
-- `server/courts.mjs` pairs players. The first player faces a bot. A second joins on the next serve at 0–0. A third starts a separate court. Leaving returns the vacant seat to a bot. The server runs the simulation and streams updates. Matches are first to two with automatic rematches. Idle players leave after two minutes without control changes.
+- `letters.mjs` defines the picker descriptions and implements the letter abilities. `roster.mjs` shares nickname and initial rules with the server. `lobby.mjs` handles entry and standings. `court-display.mjs` presents invites, powers and challengers.
+- `server/courts.mjs` pairs players, runs the simulation and starts automatic rematches after three seconds. The server streams updates and releases seats after two minutes without control changes. `server/records.mjs` writes both sides of each completed human match together in SQLite.
 - `npm run build` produces the static files in `dist/`. To host online play, keep `server/` and `src/js/game/` alongside that directory and run `npm run serve` or `node server/index.mjs`. Only the contents of `dist/` belong in the web root.
-- The example systemd and Nginx files in `deploy/` use a release symlink at `/opt/johnpong/current`, a separate Node runtime, and an existing HTTPS certificate. Keep the original Host header and disable buffering on online requests. Restart the service when switching releases. Active matches are in memory and will end on restart.
+- The example systemd and Nginx files in `deploy/` use a release symlink at `/opt/johnpong/current`, a separate Node runtime, and an existing HTTPS certificate. Forward the original Host and X-Forwarded-Proto headers and disable buffering on online requests. The service stores player records and the cookie signing key in `/var/lib/johnpong/players.sqlite` across releases. Restart the service when switching releases. Active matches are in memory and will end on restart.

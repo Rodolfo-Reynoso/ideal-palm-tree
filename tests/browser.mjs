@@ -12,21 +12,23 @@ let browser;
 
 try {
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
-  const first = await openGame();
+  const first = await openGame({ hasTouch: true });
   await checkWarmupAndPause(first);
   await checkSmallScreens(first);
   const second = await openGame();
   await checkHandoff(first, second);
+  await checkPrivateMatch(first, second);
+  await checkRankedMatch(first, second);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for solo play, small screens and drop-in multiplayer.');
+  console.log('Browser checks passed for solo play, small screens, drop-in play, private invites, powers and standings.');
 } finally {
   await browser?.close();
   server.close();
   server.closeAllConnections();
 }
 
-async function openGame() {
-  const page = await browser.newPage({ hasTouch: true });
+async function openGame(options) {
+  const page = await browser.newPage(options);
   page.setDefaultTimeout(8000);
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
@@ -62,7 +64,8 @@ async function checkWarmupAndPause(page) {
 // cannot satisfy the control check if the player sees a frozen court.
 function locatePaddle(threshold) {
   const context = document.querySelector('canvas').getContext('2d');
-  const strip = context.getImageData(26, 0, 1, 650).data;
+  // Sample the edge so wide initials like Ñ cannot hide the paddle.
+  const strip = context.getImageData(20, 0, 1, 650).data;
   const rows = [];
   for (let y = 0; y < 650; y++) {
     const r = y * 4;
@@ -109,4 +112,96 @@ async function checkHandoff(first, second) {
   await first.keyboard.up('w');
   await first.click('#leave');
   await second.locator('#subtitle').filter({ hasText: /waiting for a rival/ }).waitFor();
+  await second.click('#leave');
+}
+
+async function hostPrivateCourt(host) {
+  await host.click('#choose-online');
+  assert.equal(await host.locator('#roster button').count(), 27);
+  await host.fill('#nickname', 'Mia Cruz');
+  assert.equal(await host.textContent('#picked'), 'M');
+  await host.click('#from-name');
+  assert.equal(await host.textContent('#picked'), 'C');
+  await host.locator('#roster').getByRole('button', { name: 'Ñ', exact: true }).click();
+  assert.equal(await host.textContent('#power-title'), 'Tilde');
+  await host.click('#host-room');
+  await host.locator('#invitation').waitFor();
+  const code = await host.textContent('#room-code');
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
+
+  // Exercise the selectable link shown when clipboard permission is denied.
+  await host.context().grantPermissions([], { origin: url });
+  await host.click('#copy-link');
+  await host.locator('#link-text').waitFor();
+  const link = await host.inputValue('#link-text');
+  assert.equal(link, url + '/#room=' + code);
+  return { code, link };
+}
+
+async function checkPrivateMatch(host, guest) {
+  const { code, link } = await hostPrivateCourt(host);
+  await guest.goto(link);
+  await guest.locator('#invite-code').waitFor();
+  assert.equal(await guest.inputValue('#invite-code'), code);
+  await guest.fill('#nickname', 'Fay Vega');
+  assert.equal(await guest.textContent('#power-title'), 'Fleet');
+  await guest.getByRole('button', { name: 'Join private room' }).click();
+
+  await Promise.all([host, guest].map(async page => {
+    await page.locator('#entrance').waitFor({ timeout: 20000 });
+    assert.equal(await page.textContent('#room-code'), code);
+    assert.deepEqual(await page.locator('.entrant > *').allTextContents(),
+      ['Ñ', 'Mia Cruz', 'Tilde', 'F', 'Fay Vega', 'Fleet']);
+    await page.locator('#activate:disabled').waitFor({ state: 'attached' });
+    await page.locator('#entrance').waitFor({ state: 'hidden' });
+  }));
+
+  await moveBothPlayers(host, guest);
+  await host.locator('#power-touch:enabled').waitFor();
+  await guest.locator('#activate:enabled').waitFor();
+  await Promise.all([host.tap('#power-touch'), guest.keyboard.press('e')]);
+  await host.locator('#power-touch:disabled').filter({ hasText: 'Armed' }).waitFor();
+  await guest.locator('#power-key').filter({ hasText: /^\d+s$/ }).waitFor();
+  await finishMatch(host, guest, 'Private result saved');
+
+  await host.click('#rankings');
+  await host.locator('#modal summary').filter({ hasText: /Private match stats · 1/ }).waitFor();
+  await host.getByText(/No completed public matches yet/).waitFor();
+  await host.click('#close');
+}
+
+async function checkRankedMatch(first, second) {
+  for (const [page, name, letter] of [[first, 'Mia Cruz', 'Ñ'], [second, 'Fay Vega', 'F']]) {
+    await page.click('#choose-online');
+    assert.equal(await page.inputValue('#nickname'), name);
+    assert.equal(await page.textContent('#picked'), letter);
+    await page.click('#play-now');
+    await page.locator('#panel').waitFor({ state: 'hidden' });
+  }
+  await first.locator('#chapter-number').filter({ hasText: 'Ranked' }).waitFor({ timeout: 20000 });
+  await first.locator('#entrance').waitFor({ state: 'hidden' });
+  await moveBothPlayers(first, second);
+  await finishMatch(first, second, 'Ranked result saved');
+
+  await second.click('#rankings');
+  await second.locator('.leaders').waitFor();
+  assert.deepEqual(await second.locator('.leaders tbody span').allTextContents(), ['Fay Vega', 'Mia Cruz']);
+  assert.deepEqual(await second.locator('.leaders tbody b').allTextContents(), ['F', 'Ñ']);
+  assert.deepEqual(await second.locator('.leaders tbody td:nth-child(3)').allTextContents(), ['1', '0']);
+  assert.deepEqual(await second.locator('.leaders tbody td:nth-child(4)').allTextContents(), ['0', '1']);
+  await second.click('#close');
+}
+
+// The seeded serve heads left. Both players move to the edges and let it pass.
+async function moveBothPlayers(left, right) {
+  await Promise.all([left.keyboard.down('ArrowUp'), right.keyboard.down('ArrowDown')]);
+  await right.waitForFunction(locatePaddle, 300);
+}
+
+async function finishMatch(left, right, result) {
+  await Promise.all([left, right].map(async page => {
+    await page.locator('#active-effects').filter({ hasText: result }).waitFor({ timeout: 20000 });
+    await page.keyboard.up(page === left ? 'ArrowUp' : 'ArrowDown');
+    await page.click('#leave');
+  }));
 }

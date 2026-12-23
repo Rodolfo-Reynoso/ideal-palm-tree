@@ -1,0 +1,471 @@
+$ink: #162237
+$red: #f45237
+$paper: #fff7e2
+$yellow: #ffca44
+$teal: #80e3d2
+$display: "Barlow Condensed", Impact, sans-serif
+.library
+  display: flex
+  justify-content: space-between
+  gap: 6px
+  .plain
+    gap: 6px
+    font-size: clamp(12px, 1.5vw, 15px)
+  #rankings svg
+    fill: $yellow
+dialog[data-view]
+  width: min(94%, 470px)
+  max-height: 95svh
+  padding: 25px 27px
+  h2
+    margin: 5px 0 18px
+    font-size: 39px
+  .close
+    width: 38px
+    height: 38px
+  input
+    min-height: 43px
+    width: 100%
+    border: 2px solid $ink
+    background: #fffdf7
+    padding: 7px 12px
+    color: $ink
+    font: 700 16px "Space Grotesk", sans-serif
+    border-radius: 8px
+  .game-button
+    min-height: 50px
+    font-size: 23px
+.profile-label, .letter-legend
+  display: flex
+  justify-content: space-between
+  align-items: center
+  font-size: 14px
+  font-weight: 700
+  margin: 8px 0 5px
+  small
+    font-size: 12px
+    color: #596071
+.text-link
+  color: #963222
+  font-size: 13px
+  min-height: 30px
+  text-decoration: underline
+  text-underline-offset: 3px
+  &:disabled
+    text-decoration: none
+#roster
+  display: grid
+  grid-template-columns: repeat(9, minmax(0,1fr))
+  gap: 6px
+  button
+    font: 900 23px/1 $display
+    background: #fffdf7
+    border: 2px solid $ink
+    border-radius: 7px
+    min-height: 38px
+    box-shadow: 1px 2px $ink
+    &.initial
+      background: $teal
+    &:hover
+      background: #ffe594
+    &[aria-pressed=true]
+      color: white
+      background: $ink
+      box-shadow: 0 2px $red
+#signature
+  display: flex
+  align-items: center
+  gap: 14px
+  margin-top: 15px
+  background: $ink
+  color: $paper
+  border-radius: 10px
+  padding: 12px 14px
+  min-height: 87px
+  b
+    display: grid
+    place-items: center
+    font: 900 38px $display
+    color: $ink
+    background: $yellow
+    border-radius: 6px
+    min-width: 43px
+    height: 57px
+  strong
+    color: $yellow
+    font: 900 22px/1 $display
+    text-transform: uppercase
+    letter-spacing: .02em
+  p
+    margin: 3px 0 0
+    font-size: 14px
+    line-height: 1.3
+#privacy, #entry-error, .fine-print
+  font-size: 13px
+  line-height: 1.38
+  margin: 11px 0 14px
+#entry-error
+  font-weight: 700
+  color: #a13121
+#room-buttons
+  display: flex
+  gap: 12px
+  margin-top: 14px
+  .option
+    margin: 0
+    font-size: 15px
+    min-height: 43px
+    justify-content: center
+#back-online
+  margin: 10px auto 0
+  display: flex
+#invite-code
+  text-transform: uppercase
+  letter-spacing: 3px
+dialog[data-view=records]
+  h3
+    margin: 16px 0 8px
+    font: 900 23px/1 $display
+    text-transform: uppercase
+  details
+    margin: 15px 0 23px
+  summary
+    font-size: 14px
+    font-weight: 700
+    margin-bottom: 10px
+.totals
+  display: grid
+  grid-template-columns: repeat(3, 1fr)
+  gap: 2px
+  background: $ink
+  border: 2px solid $ink
+  border-radius: 10px
+  overflow: hidden
+  div
+    background: #fffdf4
+    padding: 8px 4px
+    text-align: center
+    &:first-child
+      background: $yellow
+  strong, small
+    display: block
+  strong
+    font: 900 27px/1.05 $display
+  small
+    margin-top: 2px
+    font-size: 12px
+    font-weight: 700
+.leaders
+  width: 100%
+  font-size: 14px
+  border-collapse: collapse
+  th, td
+    text-align: center
+    padding: 7px 4px
+    border-bottom: 1px solid #1622373f
+    &:nth-child(2)
+      text-align: left
+  th
+    background: $ink
+    color: $paper
+  td:first-child
+    font-weight: 700
+  b
+    display: inline-block
+    width: 25px
+    background: $yellow
+    border: 1.5px solid
+    margin-right: 6px
+    text-align: center
+    border-radius: 5px
+    font: 900 20px/1.2 $display
+  span
+    overflow-wrap: anywhere
+#invitation
+  margin: 12px 0 6px
+  line-height: 1
+  span, strong
+    display: block
+  span
+    font-size: 12px
+  strong
+    font: 900 24px/1.2 $display
+    letter-spacing: .08em
+  button
+    min-height: 36px
+    float: right
+    font-size: 13px
+  input
+    width: 100%
+    font: 500 16px/1.2 sans-serif
+    margin-top: 8px
+    display: block
+#activate
+  justify-content: space-between
+  font-size: 22px
+  min-height: 46px
+  padding: 4px 14px
+  gap: 5px
+  box-shadow: 2px 3px $ink
+  &:disabled
+    background: #f6e7c5
+    opacity: 1
+  span:last-child
+    font: 700 14px/1.3 "Space Grotesk", sans-serif
+    color: $paper
+    padding: 4px 8px
+    border-radius: 4px
+    background: $ink
+#touch-move
+  display: none
+#ability-hint
+  margin: 10px 0 6px
+  font-size: 14px
+  line-height: 1.3
+  display: block
+.has-power, .networked
+  .chapter-heading
+    padding-bottom: 10px
+    h2
+      font-size: clamp(33px, 4vw, 50px)
+  #objective
+    font-size: 15px
+    margin: 12px 0
+  #bindings
+    line-height: 1.4
+    font-size: 14px
+  #active-effects
+    margin: 8px 0
+    line-height: 1.2
+    min-height: 32px
+    font-size: 14px
+#entrance
+  position: absolute
+  inset: 0
+  display: grid
+  place-items: center
+  pointer-events: none
+  background: #142137bd
+  container-type: inline-size
+  overflow: hidden
+  &:before
+    content: ""
+    position: absolute
+    inset: -50%
+    background: repeating-conic-gradient(from 8deg, #ffca4436 0 3deg, transparent 4deg 13deg)
+    animation: spin-burst 3s linear infinite
+.matchup
+  width: 100%
+  text-align: center
+  position: relative
+  transform: rotate(-5deg)
+  animation: slam .28s cubic-bezier(.25,.92,.23,1.26)
+  .headline
+    color: $yellow
+    font: 900 10cqw/.92 $display
+    text-shadow: -.04em .055em $ink
+    -webkit-text-stroke: .05em $ink
+    paint-order: stroke fill
+    text-transform: uppercase
+    transform: skew(-6deg)
+    margin-bottom: 5cqw
+.versus
+  display: flex
+  position: relative
+  background: linear-gradient(110deg, #ff7458 0 49.6%, $ink 49.7% 50.3%, $teal 50.4%)
+  justify-content: center
+  align-items: center
+  border-block: 1cqw solid $ink
+  box-shadow: 0 1cqw $ink
+  width: 116%
+  margin: 0 -8%
+  padding: 2cqw 8%
+  >span
+    position: absolute
+    border-radius: 50%
+    display: grid
+    place-items: center
+    background: $ink
+    color: $paper
+    font: 900 italic 8cqw $display
+    width: 13cqw
+    aspect-ratio: 1
+.entrant
+  width: 50%
+  display: flex
+  flex-direction: column
+  align-items: center
+  b
+    font: 900 15cqw/1 $display
+  strong
+    max-width: 36cqw
+    font-size: 4cqw
+    overflow: hidden
+    white-space: nowrap
+    text-overflow: ellipsis
+  small
+    font-size: 3cqw
+    font-weight: 700
+@keyframes slam
+  from
+    opacity: 0
+    transform: scale(1.45) rotate(-12deg)
+@keyframes spin-burst
+  to
+    transform: rotate(45deg)
+@media (max-width: 960px) and (orientation: portrait)
+  .networked, .has-power
+    grid-template-columns: min(91vw, max(245px, calc(100svh - 342px)))
+    gap: 5px
+    padding-block: 9px
+    .scoreboard
+      padding: 2px 0
+    #power-readout
+      line-height: 1.12
+    #objective, #bindings, #activate
+      display: none
+    .chapter-heading
+      border: 0
+      padding-bottom: 0
+      h2
+        font-size: 25px
+        margin: 2px 0
+      #subtitle
+        font-size: 13px
+    #invitation
+      grid-column: 1 / -1
+      grid-row: 4
+      margin-top: 6px
+      border-top: 1px solid $ink
+      padding-top: 7px
+      strong
+        font-size: 18px
+    .touch
+      margin-bottom: 6px
+    #touch-move
+      display: inline
+      color: #963222
+      font-size: 13px
+      margin-right: 4px
+    #ability-hint
+      display: inline
+      margin: 4px 0 1px
+      font-size: 13px
+    #active-effects
+      min-height: 16px
+      font-size: 13px
+      margin: 2px 0
+    .touch:not([hidden])
+      display: flex
+  #room-buttons .option
+    font-size: 14px
+  .networked #touch[hidden]
+    display: flex !important
+    visibility: hidden
+@media (max-width: 380px), (max-height: 700px)
+  dialog[data-view]
+    padding: 16px
+    h2
+      margin: 0 0 10px
+      font-size: 32px
+    .close
+      top: 12px
+      right: 14px
+    .game-button
+      font-size: 20px
+      padding: 6px 8px
+      min-height: 42px
+  #roster
+    gap: 4px
+    button
+      font-size: 20px
+      min-height: 31px
+  #room-buttons .option
+    padding: 8px 4px
+    min-height: 36px
+    font-size: 13px
+  #signature
+    min-height: 65px
+    padding: 8px 10px
+    margin-top: 10px
+    p
+      font-size: 13px
+  #privacy
+    font-size: 12px
+    margin-block: 8px
+@media (max-height: 625px) and (orientation: portrait)
+  dialog[data-view=profile]
+    padding: 10px 15px
+    h2
+      font-size: 28px
+      margin-bottom: 4px
+    .tag
+      display: none
+    input
+      min-height: 35px
+      padding-block: 3px
+    .profile-label, .letter-legend
+      margin: 4px 0
+    #signature
+      margin-top: 7px
+      padding: 5px 8px
+      p
+        font-size: 12px
+    #room-buttons
+      margin-top: 9px
+    #privacy
+      margin: 6px 0
+    .close
+      width: 30px
+      height: 30px
+      top: 7px
+  .networked, .has-power
+    padding-block: 3px
+    #ability-hint
+      font-size: 12px
+    .touch
+      margin-bottom: 0
+@media (max-height: 670px) and (orientation: landscape), (pointer: coarse) and (orientation: landscape)
+  .has-power, .networked
+    #activate, #bindings
+      display: none
+    #touch-move
+      display: block
+      margin: 4px 0
+      color: #963222
+      font-size: 14px
+    .touch:not([hidden])
+      display: flex
+      gap: 6px
+      .square
+        padding: 2px
+        min-width: 0
+        font-size: 13px
+    #ability-hint
+      margin: 0
+    #active-effects
+      min-height: 0
+@media (max-height: 580px) and (orientation: landscape)
+  .has-power, .networked
+    .scoreboard
+      padding: 0
+    .chapter-heading
+      border: 0
+      padding-bottom: 0
+      h2
+        font-size: 22px
+    #invitation
+      margin-block: 3px
+      strong
+        font-size: 18px
+    #objective, #bindings, #activate, #ability-hint
+      display: none
+    .touch:not([hidden])
+      display: flex
+    #active-effects
+      min-height: 0
+      margin: 2px 0
+      font-size: 12px
+@media (prefers-reduced-motion: reduce)
+  #entrance:before, .matchup
+    animation: none

@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/latin-900.css';
 import '@fontsource/space-grotesk/latin-500.css';
 import '@fontsource/space-grotesk/latin-700.css';
 import '../styles/main.sass';
+import '../styles/online.sass';
 import mascot from '../art/ace.svg';
 import { canvas, c } from './components/config';
 import { createIntro } from './game/intro.mjs';
@@ -13,7 +14,10 @@ import { ballSpeedText } from './game/debug.mjs';
 import { loadProgress, saveProgress } from './game/progress.mjs';
 import { createSound } from './sound.mjs';
 import { connectOnline } from './online.mjs';
-import { get, setText, updateMenu, showHelp, showChapters, showRules, showOnline,
+import { choosePlayer, showStandings } from './lobby.mjs';
+import { inviteCode } from './player.mjs';
+import { clearCourtLabels, copyInvitation, presentCourt, updatePower } from './court-display.mjs';
+import { get, setText, updateMenu, showHelp, showChapters, showRules,
   sceneContent, showPanel, updateSidebar, effectText } from './interface.mjs';
 
 let storage;
@@ -39,7 +43,16 @@ get('mascot').src = mascot;
 bindMenu();
 bindCourt();
 goHome();
+openInvite();
+window.addEventListener('hashchange', openInvite);
 requestAnimationFrame(frame);
+
+function openInvite() {
+  const invite = inviteCode(location.hash);
+  if (!invite || !get('game').hidden) return;
+  choosePlayer({ storage, join: joinCourt, invite });
+  history.replaceState(null, '', location.pathname + location.search);
+}
 
 function currentGame() {
   return flow?.match.state || remote?.match;
@@ -58,8 +71,12 @@ function bindMenu() {
   });
   get('story').onclick = () => startSolo({ chapter: progress.cleared % chapters.length });
   get('chapters').onclick = () => showChapters(progress.cleared, chapter => startSolo({ chapter }));
-  get('choose-free').onclick = () => showRules(exhibition => startSolo({ exhibition }));
-  get('choose-online').onclick = () => showOnline(joinCourt);
+  get('choose-free').onclick = () => showRules(
+    exhibition => startSolo({ exhibition }),
+    () => choosePlayer({ storage, practice: letter => startSolo({ exhibition: 'grow', letter }) }),
+  );
+  get('choose-online').onclick = () => choosePlayer({ storage, join: joinCourt });
+  get('rankings').onclick = showStandings;
   get('home').onclick = goHome;
   get('help').onclick = () => { hold(); showHelp(); };
   get('close').onclick = () => get('modal').close();
@@ -92,6 +109,8 @@ function bindMenu() {
 }
 
 function bindCourt() {
+  get('copy-link').onclick = copyInvitation;
+  get('activate').onclick = get('power-touch').onclick = () => act('ability');
   get('pause').onclick = () => act('pause');
   get('leave').onclick = goHome;
   get('skip').onclick = () => act('skip');
@@ -157,6 +176,7 @@ function hold() {
 function showCourt(visible) {
   releaseControls();
   audio.reset();
+  clearCourtLabels();
   get('menu').hidden = visible;
   get('menu-footer').hidden = visible;
   get('game').hidden = !visible;
@@ -185,7 +205,7 @@ function startSolo(options) {
   updateScene();
 }
 
-function joinCourt() {
+function joinCourt(profile) {
   connection?.close();
   connection = remote = undefined;
   showCourt(true);
@@ -195,27 +215,29 @@ function joinCourt() {
   c.clearRect(0, 0, canvas.width, canvas.height);
   showPanel({ tag: 'Online', title: 'Finding a court', copy: 'Connecting…', label: 'Cancel', action: goHome });
   connection = connectOnline({
+    profile,
     onState(update) {
       remote = update;
       if (!get('panel').hidden) get('primary').blur();
       get('panel').hidden = true;
-      get('touch').hidden = remote.waiting;
-      const name = remote.side === 'left' ? 'J' : 'N';
-      setText('chapter-title', 'You are ' + name);
-      setText('subtitle', remote.status);
-      setText('status', name + ' · ' + remote.status);
+      presentCourt(update, audio);
     },
     onError(error) {
       connection = remote = undefined;
       get('touch').hidden = true;
+      clearCourtLabels();
       showPanel({ tag: 'Online', title: 'Court closed', copy: error.message,
-        label: 'Join again', action: joinCourt, extra: 'Main menu', alternate: goHome });
+        label: 'Choose court', action: () => {
+          goHome();
+          choosePlayer({ storage, join: joinCourt, invite: profile.code });
+        }, extra: 'Main menu', alternate: goHome });
     },
   });
 }
 
 function act(name) {
   if (connection) {
+    if (name === 'ability') connection.ability();
     if (name === 'dash-up' || name === 'dash-down') connection.dash(name === 'dash-up' ? -1 : 1);
     return;
   }
@@ -262,10 +284,11 @@ function paintGame() {
   const opening = flow?.state.stage === 'dialogue' && flow.state.conversation === 'opening';
   const visibleRival = flow?.showOpponent ?? true;
   render(c, state, flow?.level || level, {
-    showOpponent: visibleRival, showBall: visibleRival,
+    showOpponent: visibleRival, showBall: visibleRival, players: remote?.players, side,
     showScores: !opening && !state.practice, showObstacle: !opening, motion: !reducedMotion.matches,
   });
   audio.watch(state, side);
-  setText('active-effects', effectText(state, side));
+  updatePower(state, side, remote?.waiting);
+  setText('active-effects', remote?.resultNote || effectText(state, side));
   if (!get('ball-speed').hidden) setText('ball-speed', ballSpeedText(state));
 }

@@ -37,6 +37,7 @@ server {
     # Keep the join stream open while discontinuing dropped clients promptly.
     proxy_http_version 1.1;
     proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Connection "";
     proxy_buffering off;
     proxy_ignore_client_abort off;
@@ -44,6 +45,11 @@ server {
     proxy_connect_timeout 3s;
     limit_req_status 429;
     client_max_body_size 512;
+
+    location = /api/online/records {
+        limit_req zone=johnpong_join burst=12 nodelay;
+        proxy_pass http://127.0.0.1:3108;
+    }
 
     location = /api/online/join {
         limit_req zone=johnpong_join burst=8 nodelay;
