@@ -1,0 +1,29 @@
+[Unit]
+Description=John Pong online courts
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/johnpong/current
+ExecStart=/opt/johnpong/runtime/bin/node --max-old-space-size=64 server/index.mjs
+Environment=HOST=127.0.0.1
+Environment=PORT=3108
+Environment=MAX_PLAYERS=32
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

@@ -1,59 +1,120 @@
 import { createMatch } from './match.mjs';
-import { dialogue, level } from './story.mjs';
+import { createArcade } from './arcade.mjs';
+import { chapters, makeExhibition } from './story.mjs';
 
-export function createIntro({ random = Math.random } = {}) {
-  const state = { mode: 'story', stage: 'dialogue', conversation: 'opening', line: 0,
-    practiceMoved: false, returnsBeforeMovement: 0 };
-  function newMatch(practice = false) {
-    const result = createMatch({ ...level, random, practice });
-    if (practice) result.state.obstacle.active = false;
-    result.action('start');
-    return result;
+export function createIntro({ random = Math.random, difficulty = 'normal', chapter = 0,
+  exhibition, onClear = () => {} } = {}) {
+  const state = { chapter, mode: 'story', stage: 'dialogue', conversation: 'opening',
+    line: 0, practiceMoved: false, returnsBeforeMovement: 0 };
+  let level = chapters[chapter];
+  let match = prepare();
+  if (exhibition) startExhibition(exhibition);
+
+  function prepare(practice = false) {
+    const options = { ...level, random, difficulty, practice };
+    const game = level.kind ? createArcade(options) : createMatch(options);
+    game.action('start');
+    return game;
   }
-  let match = newMatch();
+
+  function startChapter(index) {
+    state.mode = 'story';
+    state.chapter = index;
+    state.practiceMoved = false;
+    state.returnsBeforeMovement = 0;
+    level = chapters[index];
+    match = prepare();
+    talk('opening');
+  }
+
+  function startExhibition(power) {
+    state.mode = 'freeplay';
+    level = makeExhibition(power);
+    match = prepare();
+    state.stage = 'freeplay-ready';
+  }
+
   function talk(conversation) {
     match.action('pause');
     Object.assign(state, { stage: 'dialogue', conversation, line: 0 });
   }
-  function action(name) {
-    if (name === 'replay' || (name === 'restart' && state.mode === 'story')) {
-      match = newMatch();
-      Object.assign(state, { mode: 'story', stage: 'dialogue', conversation: 'opening', line: 0,
-        practiceMoved: false, returnsBeforeMovement: 0 });
-    } else if (name === 'freeplay' || (name === 'restart' && state.mode === 'freeplay')) {
-      match = newMatch(); state.mode = 'freeplay'; state.stage = 'freeplay-ready';
-    } else if (name === 'skip') {
-      match = newMatch(); state.mode = 'story'; state.stage = 'match-ready';
-    } else if (name === 'advance' && state.stage === 'dialogue') {
-      if (state.line + 1 < dialogue[state.conversation].length) state.line++;
-      else if (state.conversation === 'opening') {
-        match = newMatch(true); state.stage = 'practice-ready';
-      } else if (state.conversation === 'afterPractice') {
-        match = newMatch(); state.stage = 'match-ready';
-      } else state.stage = 'demo-end';
-    } else if (name === 'start' && ['practice-ready', 'match-ready', 'freeplay-ready'].includes(state.stage)) {
-      match.action('start');
-      state.stage = { 'practice-ready': 'practice', 'match-ready': 'match', 'freeplay-ready': 'freeplay' }[state.stage];
-    } else if (name === 'pause' && ['practice', 'match', 'freeplay'].includes(state.stage)) {
-      match.action(match.state.phase === 'paused' ? 'resume' : 'pause');
-    } else if (name === 'hold') match.action('pause');
-  }
-  function step(seconds, controllers = {}) {
-    if (!['practice', 'match', 'freeplay'].includes(state.stage)) return;
-    const previousY = match.state.left.y, previousReturns = match.state.leftReturns;
-    match.step(seconds, controllers);
-    if (state.stage === 'practice') {
-      if (!state.practiceMoved && match.state.left.y !== previousY) {
-        state.practiceMoved = true; state.returnsBeforeMovement = previousReturns;
-      }
-      if (state.practiceMoved && match.state.leftReturns > state.returnsBeforeMovement) talk('afterPractice');
-    } else if (match.state.phase === 'ended') {
-      if (state.mode === 'story') talk(match.state.winner === 'left' ? 'win' : 'lose');
-      else state.stage = 'freeplay-end';
+
+  function advanceDialogue() {
+    if (state.line + 1 < level[state.conversation].length) {
+      state.line++;
+      return;
+    }
+    if (state.conversation === 'opening' && state.chapter === 0) {
+      match = prepare(true);
+      state.stage = 'practice-ready';
+    } else if (['opening', 'afterPractice'].includes(state.conversation)) {
+      match = prepare();
+      state.stage = 'match-ready';
+    } else if (state.conversation === 'lose') {
+      state.stage = 'retry';
+    } else {
+      state.stage = state.chapter === chapters.length - 1 ? 'complete' : 'cleared';
     }
   }
-  return { state, action, step, get match() { return match; },
-    get line() { return state.stage === 'dialogue' ? dialogue[state.conversation][state.line] : null; },
-    get showOpponent() { return !(state.stage === 'dialogue' && state.conversation === 'opening' && state.line === 0); },
+
+  function action(name) {
+    if (name === 'replay') return startChapter(0);
+    if (name === 'freeplay') return startExhibition('grow');
+    if (name === 'restart') {
+      if (state.mode === 'freeplay') return startExhibition(level.power);
+      return startChapter(state.chapter);
+    }
+    if (name === 'next' && state.stage === 'cleared') return startChapter(state.chapter + 1);
+    if (name === 'advance' && state.stage === 'dialogue') return advanceDialogue();
+    if (name === 'skip' && state.mode === 'story' &&
+      (['practice', 'practice-ready', 'retry'].includes(state.stage) ||
+      (state.stage === 'dialogue' && ['opening', 'afterPractice'].includes(state.conversation)))) {
+      match = prepare();
+      state.stage = 'match-ready';
+      return;
+    }
+    if (name === 'start' && state.stage.endsWith('-ready')) {
+      match.action('start');
+      state.stage = state.stage.replace('-ready', '');
+      return;
+    }
+    if (!['practice', 'match', 'freeplay'].includes(state.stage)) return;
+    if (name === 'hold') return match.action('pause');
+    if (name === 'pause') return match.action(match.state.phase === 'paused' ? 'resume' : 'pause');
+    if (match.state.phase === 'playing' && !level.kind) match.action(name);
+  }
+
+  function step(seconds, controllers = {}) {
+    if (!['practice', 'match', 'freeplay'].includes(state.stage)) return;
+    const game = match.state;
+    const previousY = game.left?.y;
+    const previousReturns = game.leftReturns;
+    match.step(seconds, controllers);
+    if (state.stage === 'practice') {
+      if (!state.practiceMoved && game.left.y !== previousY) {
+        state.practiceMoved = true;
+        state.returnsBeforeMovement = previousReturns;
+      }
+      if (state.practiceMoved && game.leftReturns > state.returnsBeforeMovement) talk('afterPractice');
+      return;
+    }
+    if (game.phase !== 'ended') return;
+    if (state.mode === 'freeplay') {
+      state.stage = 'freeplay-end';
+      return;
+    }
+    const won = game.winner === 'left';
+    if (won) onClear(state.chapter);
+    talk(won ? 'win' : 'lose');
+  }
+
+  return {
+    state, action, step,
+    get match() { return match; },
+    get level() { return level; },
+    get line() { return state.stage === 'dialogue' ? level[state.conversation][state.line] : null; },
+    get showOpponent() {
+      return !(state.chapter === 0 && state.stage === 'dialogue' && state.conversation === 'opening' && state.line === 0);
+    },
   };
 }

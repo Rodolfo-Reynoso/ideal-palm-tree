@@ -1,34 +1,102 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" href="data:,">
-  <title><%= htmlWebpackPlugin.options.title %></title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff6de">
+  <title>John Pong</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect rx='12' width='48' height='48' fill='%23162237'/%3E%3Cpath d='M15 10h21v7h-4v12a11 11 0 0 1-22 0h8a3 3 0 0 0 6 0V17h-9' fill='%23ffca44'/%3E%3C/svg%3E">
 </head>
 <body>
-  <main class="game">
-    <header><span class="eyebrow">John Pong</span><p id="mode-hint">Chapter 01 - experimental dialogue</p><p id="ball-speed" class="speed-debug" title="Logical canvas pixels per second; independent of display size.">Ball speed: 0.0 px/s</p></header>
-    <div class="court">
-      <canvas class="canvas" width="650" height="650" aria-label="Pong court: J versus N">Your browser needs Canvas support to display this game.</canvas>
-      <span id="speech-tail" class="speech-tail" aria-hidden="true" hidden></span>
-      <section id="speech-bubble" class="speech-bubble" role="dialog" aria-labelledby="speaker" aria-describedby="dialogue-line" hidden>
-        <span class="eyebrow">Experimental dialogue</span>
-        <h2 id="speaker"></h2><p id="dialogue-line"></p>
-        <div class="speech-actions"><button id="advance" type="button">Continue</button><span id="line-progress"></span></div>
-        <small>Click the bubble, or press Enter / Space.</small>
-      </section>
-      <section class="panel" aria-labelledby="scene-title" hidden>
-        <div class="panel-card"><span class="eyebrow">Chapter 01 - experiment</span>
-          <h1 id="scene-title"></h1><p id="scene-copy"></p><button id="primary" type="button">Start practice</button>
-        </div>
-      </section>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9c0-4 7-4 6 0 0 2-3 2-3 4m0 3v.1"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8Z"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="free" viewBox="0 0 24 24"><path d="M9 6h6q4-3 6 4l1 6q0 6-6 0H8q-6 6-6 0l1-6q2-7 6-4ZM6 11h4m-2-2v4m7-1h.2M18 10h.2"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="pause-symbol" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7"/></symbol>
+</svg>
+<header class="masthead">
+  <button id="home" class="brand" aria-label="John Pong main menu">
+    <svg viewBox="0 0 60 32" aria-hidden="true"><g stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M10 6h23M3 16h24m-12 10h18"/><circle cx="42" cy="16" r="13" fill="#f45035"/><path d="M36 13q1-4 6-4" stroke="#fff7e1" stroke-width="3"/></g></svg>
+    John Pong
+  </button>
+  <nav aria-label="Game options">
+    <button id="help" class="plain"><svg><use href="#info"/></svg>How to play</button>
+    <button id="audio" class="square" aria-label="Sound on" aria-pressed="true"><svg><use href="#sound"/></svg></button>
+    <button id="fullscreen" class="square" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+  </nav>
+</header>
+<main>
+  <section class="start-screen" id="menu" aria-label="Main menu">
+    <div class="cover"><img id="mascot" alt="J running onto the court with a paddle and a flying ball" draggable="false"></div>
+    <div class="menu-body">
+      <h1 aria-label="John Pong"><span>JOHN</span><span>PONG</span></h1>
+      <div class="choices">
+        <button class="game-button primary" id="story"><svg><use href="#play"/></svg><span>Story mode</span><svg><use href="#arrow"/></svg></button>
+        <button class="game-button" id="choose-free"><svg><use href="#free"/></svg>Free play<svg><use href="#arrow"/></svg></button>
+        <button class="game-button" id="choose-online"><svg><use href="#globe"/></svg>Play online<svg><use href="#arrow"/></svg></button>
+        <button class="plain chapter-link" id="chapters"><svg><use href="#book"/></svg>Chapters <span id="tally"></span></button>
+      </div>
     </div>
-    <footer>
-      <p>W / S or &uarr; / &darr; to move. P / Esc pauses.</p>
-      <div class="actions"><button id="pause" type="button" disabled>Pause</button><button id="restart" type="button">Replay intro</button><button id="skip" type="button">Skip to match</button><button id="freeplay" type="button">Free play</button><button id="back-story" type="button" hidden>Story intro</button></div>
-    </footer>
-    <p id="status" class="sr-only" role="status" aria-live="polite"></p>
-  </main>
+  </section>
+  <section class="game" id="game" hidden aria-label="Game court">
+    <div class="court">
+      <canvas class="canvas" width="650" height="650" aria-label="John Pong game court"></canvas>
+      <div id="panel" class="panel" hidden>
+        <div class="card">
+          <span class="tag" id="kicker"></span>
+          <h2 id="scene-title"></h2>
+          <p id="scene-copy"></p>
+          <button id="primary" class="game-button primary"></button>
+          <button class="plain secondary" id="secondary" hidden></button>
+        </div>
+      </div>
+    </div>
+    <aside class="scoreboard">
+      <div class="chapter-heading">
+        <span class="tag" id="chapter-number"></span>
+        <h2 id="chapter-title"></h2>
+        <span id="subtitle"></span>
+      </div>
+      <div class="instructions">
+        <p id="objective"></p>
+        <div id="bindings"></div>
+        <p id="active-effects" aria-live="off"></p>
+      </div>
+      <div class="touch" id="touch" hidden>
+        <button id="negative" class="square" aria-label="Move up">↑</button>
+        <button id="positive" class="square" aria-label="Move down">↓</button>
+        <button id="boost" class="square">Dash</button>
+        <button id="swing" class="square" hidden>Swing</button>
+      </div>
+      <div class="court-actions">
+        <button id="pause" class="square" aria-label="Pause"><svg><use href="#pause-symbol"/></svg></button>
+        <button id="skip" class="plain">Skip intro</button>
+        <button id="leave" class="plain"><svg><use href="#back"/></svg><span>Menu</span></button>
+      </div>
+      <p id="ball-speed" hidden></p>
+    </aside>
+    <p class="sr-only" role="status" id="status"></p>
+  </section>
+</main>
+<footer id="menu-footer">
+  <label class="difficulty"><span>Difficulty</span><select id="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
+  <div class="pattern" aria-hidden="true"></div>
+  <span class="record" id="record"></span>
+</footer>
+<dialog id="modal" aria-labelledby="modal-title">
+  <button class="square close" id="close" aria-label="Close"><svg><use href="#x"/></svg></button>
+  <span class="tag" id="modal-tag"></span>
+  <h2 id="modal-title"></h2>
+  <div id="modal-content"></div>
+</dialog>
+<noscript>Enable JavaScript to play John Pong.</noscript>
 </body>
 </html>

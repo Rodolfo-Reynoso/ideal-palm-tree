@@ -1,188 +1,694 @@
+$ink: #162237
+$paper: #fff7e2
+$yellow: #ffca44
+$red: #f45237
+$display: "Barlow Condensed", Impact, sans-serif
+$logo: "Archivo Black", "Arial Black", sans-serif
+
 *
   box-sizing: border-box
-
+[hidden]
+  display: none !important
 body
   margin: 0
-  background: #090c16
-  color: #f5f4ed
-  font-family: system-ui, sans-serif
-
-.game
-  width: min(650px, calc(100vw - 24px), calc(100svh - 180px))
-  min-width: 240px
-  margin: 20px auto
-
-header
-  margin-bottom: 16px
-  p
-    margin: 6px 0 0
-    color: #aeb7cb
-    font-size: 14px
-  .speed-debug
-    color: #ebc45a
-    font-variant-numeric: tabular-nums
-
-.eyebrow
-  color: #ebc45a
-  font-size: 12px
-  letter-spacing: .12em
-
-.court
-  position: relative
-  aspect-ratio: 1
-  border: 1px solid #344461
-  border-radius: 12px
-  overflow: hidden
-
-.canvas
-  display: block
-  width: 100%
-  height: 100%
-
-.panel
-  position: absolute
-  inset: 0
+  min-height: 100svh
   display: flex
-  overflow-y: auto
-  padding: 18px
-  background: #090e25cc
-  &[hidden]
-    display: none
-
-.panel-card
-  max-width: 430px
-  margin: auto
-  h1
-    font-size: clamp(22px, 4vw, 38px)
-    margin: 12px 0
-  p
-    line-height: 1.6
-    color: #d0d8e7
-    margin: 0 0 22px
-
-button
-  border: 1px solid #526486
-  background: #182642
-  color: #f5f4ed
+  flex-direction: column
+  color: $ink
+  background-color: $paper
+  background-image: radial-gradient(#c89f6024 .9px, transparent 1px)
+  background-size: 6px 6px
+  font: 500 16px/1.45 "Space Grotesk", sans-serif
+  -webkit-font-smoothing: antialiased
+  -webkit-tap-highlight-color: transparent
+button, select
+  color: inherit
+  background: none
   font: inherit
-  padding: 10px 16px
-  border-radius: 7px
+  font-weight: 700
+  padding: 0
+  border: 0
   cursor: pointer
-  &:hover
-    background: #263a60
-  &:focus-visible
-    outline: 3px solid #ebc45a
-    outline-offset: 3px
+  touch-action: manipulation
   &:disabled
-    opacity: .45
     cursor: default
-  &[hidden]
-    display: none
-
-#primary
-  background: #ebc45a
-  color: #111a2c
-  border-color: #ebc45a
-
-footer
-  display: flex
-  flex-wrap: wrap
+    opacity: .6
+button
+  display: inline-flex
+  gap: 9px
   align-items: center
-  justify-content: space-between
-  gap: 12px
-  margin-top: 12px
-  p
-    font-size: 12px
-    color: #aeb7cb
-
-.actions
-  display: flex
-  flex-wrap: wrap
-  gap: 8px
-
-.speech-bubble
-  position: absolute
-  z-index: 2
-  width: min(320px, calc(100% - 60px))
-  max-height: calc(100% - 16px)
-  overflow-y: auto
-  padding: 14px
-  border: 1px solid #7990b1
-  border-radius: 16px
-  background: #f2f0e6
-  color: #15213b
-  box-shadow: 0 8px 30px #0005
-  &[hidden]
-    display: none
-  .eyebrow
-    color: #59637a
-    font-size: 10px
-    letter-spacing: .05em
-  h2
-    margin: 6px 0
-    font-size: 20px
-  p
-    margin: 0 0 12px
-    font-size: 16px
-    line-height: 1.4
-  small
-    display: block
-    margin-top: 9px
-    font-size: 11px
-  &[data-side="left"]
-    border-left: 5px solid #7990b1
-  &[data-side="right"]
-    border-right: 5px solid #438b70
-
-.speech-actions
-  display: flex
-  align-items: center
-  justify-content: space-between
-  gap: 10px
-  span
-    font-size: 12px
-
-.speech-tail
-  position: absolute
-  z-index: 1
-  width: 14px
-  height: 14px
-  transform: rotate(45deg)
-  background: #f2f0e6
-  border: 1px solid #7990b1
-  pointer-events: none
-  &[hidden]
-    display: none
-  &[data-side="right"]
-    border-color: #438b70
-
-@media (max-width: 420px)
-  .speech-bubble
-    padding: 10px
-    p
-      font-size: 14px
-    small
-      font-size: 10px
-    button
-      padding: 7px 12px
-
-.sr-only
+  justify-content: center
+  user-select: none
+  -webkit-user-select: none
+  svg
+    width: 22px
+    height: 22px
+    fill: none
+    stroke: currentColor
+    stroke-width: 2.3
+    stroke-linecap: round
+    stroke-linejoin: round
+    pointer-events: none
+:focus-visible
+  outline: 4px solid #287f97
+  outline-offset: 4px
+.symbols, .sr-only
   position: absolute
   width: 1px
   height: 1px
   overflow: hidden
   clip-path: inset(50%)
-
-@media (max-width: 420px)
-  .game
-    width: calc(100vw - 24px)
-    min-width: 0
+.masthead, footer, main
+  margin: 0 auto
+  width: min(92%, 1280px)
+.masthead, footer, nav, .difficulty
+  display: flex
+  align-items: center
+.masthead, footer
+  justify-content: space-between
+  gap: 20px
+.masthead
+  min-height: 82px
+  border-bottom: 2px solid $ink
+nav
+  gap: 12px
+  .plain
+    margin-right: 10px
+.brand
+  font: 400 23px/1 $logo
+  letter-spacing: -1.3px
+  text-transform: uppercase
+  transform: skewX(-9deg)
+  svg
+    width: 50px
+    height: 32px
+.square, .game-button, .option
+  background: #fffdf1
+  border: 2.5px solid $ink
+  border-radius: 10px
+  box-shadow: 3px 4px 0 $ink
+  transition: transform .12s, box-shadow .12s, background .15s
+  &:active:not(:disabled)
+    box-shadow: 1px 1px 0 $ink
+    transform: translate(2px, 3px)
+.square
+  min-width: 42px
+  min-height: 42px
+  padding: 8px
+  box-shadow: 2px 2px 0 $ink
+.plain
+  min-height: 40px
+  font-size: 15px
+@media (hover: hover)
+  .game-button:hover, .option:hover:not(:disabled)
+    transform: translate(-2px, -2px)
+    box-shadow: 5px 6px 0 $ink
+  .game-button:not(.primary):hover, .option:hover:not(:disabled), .square:hover
+    background: #ffedb3
+  .plain:hover
+    text-decoration: underline
+    text-underline-offset: 4px
+main
+  display: grid
+  align-items: center
+  flex: 1
+.start-screen
+  display: grid
+  grid-template-columns: 57% 36%
+  gap: 2%
+  width: min(100%, 131svh, 1150px)
+  margin: 0 auto
+  align-items: center
+  padding: 4vh 0
+.cover img
+  display: block
+  width: 100%
+  user-select: none
+  animation: arrival .42s ease-out both
+@keyframes arrival
+  from
+    transform: translate(-24px, 7px) rotate(-4deg)
+    opacity: .7
+.menu-body
+  display: grid
+  justify-items: center
+  gap: min(4.4svh, 40px)
+h1
+  font: 400 min(10vw, 14.5svh, 127px)/.78 $logo
+  letter-spacing: -.072em
+  text-align: center
+  transform: skew(-9deg) rotate(-4deg)
+  margin: 0 0 .08em -.07em
+  paint-order: stroke fill
+  -webkit-text-stroke: .075em $ink
+  color: #fffef5
+  text-shadow: -.046em .068em 0 $ink
+  span
+    display: block
+    &:last-child
+      color: $red
+      position: relative
+.choices
+  width: 94%
+  display: grid
+  gap: clamp(12px, 1.9svh, 19px)
+.game-button
+  padding: 0 22px
+  gap: 16px
+  width: 100%
+  min-height: clamp(52px, 7.5svh, 69px)
+  font: 900 26px/1 $display
+  text-transform: uppercase
+  letter-spacing: .025em
+  justify-content: center
+  border: 3px solid $ink
+  box-shadow: 4px 5px 0 $ink
+  svg
+    width: 25px
+    height: 25px
+.choices .game-button svg:last-child
+  margin-left: auto
+.primary
+  background-color: $yellow
+  &:hover
+    background-color: #ffd761
+.chapter-link
+  justify-self: center
+  gap: 10px
+  font-weight: 700
+  letter-spacing: -.3px
+  span
+    font-size: 12px
+    padding: 3px 8px
+    border-radius: 10px
+    color: $paper
+    background: $ink
+footer
+  min-height: 75px
+  border-top: 2px solid $ink
+  font-weight: 700
+  font-size: 14px
+.pattern
+  background: repeating-linear-gradient(115deg,$ink 0px 4px, transparent 4px 9px)
+  height: 12px
+  flex: 1
+  opacity: .18
+.difficulty
+  gap: 12px
+  select
+    padding: 5px 8px
+    border-radius: 6px
+    border: 2px solid $ink
+    background: $paper
+.record
+  white-space: pre
+  text-transform: uppercase
+  letter-spacing: 1px
+  font: 900 18px/1 $display
+dialog
+  margin: auto
+  width: min(91%, 450px)
+  background: $paper
+  color: $ink
+  border: 3px solid $ink
+  border-radius: 18px
+  box-shadow: 6px 7px $ink
+  padding: 30px
+  max-height: 89svh
+  &::backdrop
+    background: #101d35a8
+  .close
+    position: absolute
+    top: 20px
+    right: 22px
+    min-width: 38px
+    min-height: 38px
+  h2
+    margin: 6px 0 22px
+  p
+    margin: 10px 0
+  strong
+    display: block
+    margin: 12px 0 4px
+    font-weight: 700
+details
+  overflow-wrap: anywhere
+  small
+    white-space: pre-wrap
+  summary
+    cursor: pointer
+    font-size: 14px
+.option
+  display: flex
+  justify-content: space-between
+  width: 100%
+  min-height: 49px
+  margin: 11px 0
+  padding: 9px 15px
+  white-space: pre
+  font-size: 18px
+  small
+    font-size: 13px
+  &:disabled
+    background: #ede2c8
+    box-shadow: none
+.tag
+  font-weight: 700
+  font-size: 13px
+  text-transform: uppercase
+  letter-spacing: .11em
+  color: #a13121
+h2
+  font: 900 45px/.98 $display
+  margin: 8px 0
+.game
+  display: grid
+  width: fit-content
+  max-width: 100%
+  grid-template-columns: min(60vw, calc(100svh - 132px), 725px) min(27vw, 300px)
+  align-items: center
+  justify-content: center
+  gap: clamp(24px, 5vw, 80px)
+  padding: 20px 0 26px
+  margin: auto
+.court
+  position: relative
+  background: $ink
+  aspect-ratio: 1
+  border-radius: 19px
+  border: 4px solid $ink
+  box-shadow: 4px 6px 0 $ink
+  overflow: hidden
+.canvas
+  width: 100%
+  height: 100%
+  display: block
+  touch-action: none
+.panel
+  position: absolute
+  inset: 0
+  display: flex
+  align-items: center
+  justify-content: center
+  background: #0d132b87
+  padding: 12px
+  overflow-y: auto
+  &.dialogue
+    background: transparent
+    .card
+      width: 68%
+      position: relative
+      text-align: left
+      &:before
+        content: ''
+        position: absolute
+        top: 46%
+        width: 22px
+        height: 22px
+        background: inherit
+        border: 3px solid $ink
+        border-width: 0 0 3px 3px
+        transform: rotate(45deg)
+        left: -14px
+    &[data-side="right"] .card:before
+      left: auto
+      right: -14px
+      transform: rotate(225deg)
+    .tag
+      float: right
+      margin-top: 10px
+    h2
+      color: #a13121
+    .game-button
+      width: auto
+      margin-left: auto
+      display: flex
+.card
+  background: $paper
+  width: min(89%, 406px)
+  border: 3px solid $ink
+  border-radius: 19px
+  box-shadow: 4px 6px $ink
+  padding: clamp(16px, 3vh, 30px)
+  text-align: center
+  margin: auto
+  p
+    margin: 12px 0 22px
+    line-height: 1.35
+    font-size: clamp(16px, 2.25vh, 20px)
+  .game-button
+    min-height: 48px
+    font-size: 23px
+  .secondary
+    margin: 12px 0 -7px
+.scoreboard
+  min-width: 0
+  padding: 12px 0
+.chapter-heading
+  border-bottom: 2px solid $ink
+  padding-bottom: 18px
+  h2
+    font-size: clamp(42px, 4.7vw, 70px)
+    letter-spacing: -.03em
+  #subtitle
+    font-weight: 700
+    font-size: 18px
+.instructions p
+  font-size: 17px
+  margin: 16px 0
+#bindings
+  white-space: pre-wrap
+  font-weight: 700
+  line-height: 1.85
+  font-size: 15px
+#active-effects
+  color: #982917
+  min-height: 46px
+  font-weight: 700
+  font-size: 15px
+.court-actions, .touch
+  display: flex
+  align-items: center
+  gap: 15px
+.touch
+  margin: 14px 0
+  gap: 10px
+  .square
+    touch-action: none
+    flex: 1
+    user-select: none
+    min-height: 50px
+  #negative, #positive
+    font: 700 26px/1 sans-serif
+#ball-speed
+  font-size: 13px
+@media (min-width: 761px) and (pointer: fine)
+  .touch
+    display: none
+@media (max-height: 735px)
+  .masthead
+    min-height: 65px
   footer
-    flex-wrap: wrap
-  .panel-card
-    h1
-      margin: 8px 0
+    min-height: 58px
+  .game
+    grid-template-columns: min(57vw, calc(100svh - 114px)) min(30vw, 300px)
+  .chapter-heading
+    padding-bottom: 8px
+  .instructions p
+    margin: 8px 0
+@media (min-width: 761px) and (max-width: 1060px)
+  .touch
+    gap: 6px
+    .square
+      padding: 2px
+      font-size: 13px
+      min-width: 40px
+  .court-actions
+    gap: 10px
+  .instructions p
+    font-size: 15px
+@media (max-width: 960px) and (orientation: portrait)
+  .masthead, footer, main
+    width: 91%
+  .masthead
+    min-height: 64px
+    gap: 8px
+  .brand
+    font-size: 17px
+    gap: 4px
+    letter-spacing: -.8px
+    svg
+      width: 32px
+  nav
+    gap: 9px
+    .plain
+      font-size: 13px
+      gap: 4px
+      margin: 0
+      svg
+        display: none
+    .square
+      min-height: 36px
+      min-width: 36px
+      padding: 5px
+  .start-screen
+    width: 100%
+    padding: 2svh 0
+    grid-template-columns: 47% 49%
+    gap: 4%
+    align-items: center
+  .menu-body
+    display: contents
+  h1
+    font-size: 12vw
+  .cover
+    align-self: center
+    width: 116%
+    margin-left: -5%
+  .choices
+    grid-column: 1/-1
+    width: min(94%, 385px)
+    justify-self: center
+    margin-top: 12px
+  .game-button
+    font-size: 23px
+  footer
+    font-size: 13px
+    gap: 10px
+    min-height: 63px
+  .difficulty
+    gap: 7px
+  .record
+    font-size: 15px
+  .game
+    align-self: center
+    grid-template-columns: min(91vw, calc(100svh - 295px))
+    gap: 10px
+    padding-top: 16px
+  .scoreboard
+    display: grid
+    grid-template-columns: 1fr auto
+    padding-top: 8px
+  .chapter-heading
+    border: 0
+    padding: 0
+    grid-row: 2
+    .tag
+      font-size: 11px
+    h2
+      font-size: 29px
+      margin: 3px 0
+    #subtitle
+      font-size: 14px
+  .court-actions
+    grid-row: 2
+    grid-column: 2
+    gap: 10px
+  .instructions
+    grid-column: 1/-1
+    grid-row: 3
     p
       font-size: 14px
-      line-height: 1.45
-      margin-bottom: 14px
+      margin: 8px 0
+  .touch
+    grid-column: 1/-1
+    grid-row: 1
+    margin: 0 0 14px
+  #bindings
+    display: none
+  #active-effects
+    min-height: 0
+@media (max-height: 555px) and (orientation: landscape)
+  .masthead
+    min-height: 48px
+  .brand
+    font-size: 18px
+  .start-screen
+    width: 100%
+    grid-template-columns: 49% 42%
+    padding: 12px 0
+  .cover
+    width: min(100%, 71svh)
+    margin: auto
+  .choices
+    gap: 10px
+  h1
+    font-size: 12svh
+  .menu-body
+    gap: 15px
+  .game-button
+    font-size: 18px
+    min-height: 39px
+  .game
+    grid-template-columns: min(53vw, calc(100svh - 75px)) 36vw
+    padding: 10px 0 14px
+    gap: 20px
+  .chapter-heading
+    h2
+      font-size: 28px
+      margin: 2px 0
+    #subtitle
+      font-size: 13px
+  .instructions p, #bindings, .plain, .tag
+    font-size: 13px
+  #bindings
+    display: none
+  .touch, .court-actions
+    margin: 5px 0
+    gap: 8px
+    .square
+      min-width: 36px
+      min-height: 36px
+      font-size: 13px
+      padding: 3px
+  #active-effects
+    min-height: 0
+    font-size: 12px
+@media (max-width: 800px), (max-height: 620px)
+  .card
+    padding: 13px 16px
+    max-height: 100%
+    overflow-y: auto
+    h2
+      font-size: 28px
+      margin: 4px 0
+    .tag
+      font-size: 11px
+    p
+      font-size: 14px
+      margin: 8px 0 12px
+    .game-button
+      font-size: 17px
+      min-height: 38px
+      padding: 0 12px
+    .secondary
+      margin: 5px 0 -4px
+      font-size: 13px
+      min-height: 26px
+  .panel.dialogue .card
+    width: 76%
+    overflow: visible
+  .panel.dialogue .card p
+    max-height: 21svh
+    overflow-y: auto
+@media (max-height: 650px) and (orientation: portrait)
+  .game
+    padding-block: 9px
+    grid-template-columns: min(91vw, calc(100svh - 240px))
+    gap: 4px
+  .touch
+    margin-bottom: 6px
+    gap: 6px
+    .square
+      min-width: 0
+      font-size: 14px
+      padding: 4px
+      min-height: 43px
+  #objective
+    display: none
+  .scoreboard
+    padding-bottom: 0
+  .chapter-heading
+    h2
+      font-size: 24px
+    #subtitle
+      font-size: 12px
+  #active-effects
+    margin: 3px 0
+    font-size: 13px
+  .start-screen
+    gap: 6px
+    grid-template-columns: 49% 49%
+  .choices
+    gap: 10px
+  .game-button
+    min-height: 44px
+@media (max-width: 390px)
+  footer
+    gap: 5px
+    .pattern
+      display: none
+  .record
+    letter-spacing: 0
+    font-size: 14px
+  .brand
+    font-size: 15px
+    svg
+      width: 27px
+  .masthead
+    gap: 5px
+  nav
+    gap: 6px
+    .plain
+      font-size: 12px
+  .court-actions
+    gap: 8px
+    .plain
+      font-size: 13px
+    .square
+      min-height: 38px
+      min-width: 38px
+  .option
+    font-size: 16px
+    small
+      font-size: 11px
+@media (max-height: 430px) and (orientation: landscape)
+  .scoreboard
+    padding: 0
+  .court
+    align-self: start
+  .game
+    grid-template-columns: min(48vw, calc(100svh - 75px)) 41vw
+    gap: 12px
+    align-items: center
+  #objective, .chapter-heading .tag
+    display: none
+  .chapter-heading
+    padding-bottom: 3px
+  .touch
+    gap: 6px
+    .square
+      font-size: 13px
+  .start-screen
+    grid-template-columns: 45% 48%
+    padding: 8px 0
+  .choices
+    gap: 8px
+  .menu-body
+    gap: 10px
+  .chapter-link
+    min-height: 28px
+  .game-button
+    padding: 2px 12px
+    font-size: 17px
+    min-height: 35px
+  .panel
+    padding: 4px
+    h2
+      font-size: 23px
+      margin: 2px 0
+    .card
+      padding: 10px
+      p
+        font-size: 13px
+        margin: 4px 0 8px
+  footer
+    min-height: 45px
+  @media (max-height: 380px)
+    .start-screen
+      grid-template-columns: 40% 53%
+      gap: 6%
+    .menu-body
+      gap: 8px
+    h1
+      display: flex
+      gap: .18em
+      font-size: 10.5svh
+      margin-bottom: 5px
+      transform: skew(-9deg) rotate(-2deg)
+    .cover
+      width: min(100%, 65svh)
+@media (prefers-reduced-motion: reduce)
+  *, *::before, *::after
+    animation: none !important
+    transition: none !important

@@ -1,105 +1,271 @@
+import '@fontsource/archivo-black/latin-400.css';
+import '@fontsource/barlow-condensed/latin-900.css';
+import '@fontsource/space-grotesk/latin-500.css';
+import '@fontsource/space-grotesk/latin-700.css';
 import '../styles/main.sass';
-import { c } from './components/config';
+import mascot from '../art/ace.svg';
+import { canvas, c } from './components/config';
 import { createIntro } from './game/intro.mjs';
+import { chapters, level } from './game/story.mjs';
 import { createInput } from './game/input.mjs';
 import { render } from './game/render.mjs';
-import { level, dialogue } from './game/story.mjs';
 import { ballSpeedText } from './game/debug.mjs';
-import { placeSpeechBubble } from './game/speech.mjs';
+import { loadProgress, saveProgress } from './game/progress.mjs';
+import { createSound } from './sound.mjs';
+import { connectOnline } from './online.mjs';
+import { get, setText, updateMenu, showHelp, showChapters, showRules, showOnline,
+  sceneContent, showPanel, updateSidebar, effectText } from './interface.mjs';
 
-const flow = createIntro();
-const element = id => document.getElementById(id);
-const panel = document.querySelector('.panel'), court = document.querySelector('.court');
-const heading = element('scene-title'), copy = element('scene-copy'), primary = element('primary');
-const pause = element('pause'), restart = element('restart'), skip = element('skip');
-const bubble = element('speech-bubble'), advance = element('advance');
-const tail = element('speech-tail');
-let shownScene;
-function act(name) { flow.action(name); input.clear(); updateScene(); }
-const input = createInput(window, { onAction: name => act(name === 'start' && flow.match.state.phase === 'paused' ? 'pause' : name),
-  onBlur: () => act('hold'), isDialogue: () => !!flow.line, onAdvance: () => act('advance') });
-document.addEventListener('visibilitychange', () => { if (document.hidden) act('hold'); });
-advance.addEventListener('click', () => act('advance'));
-bubble.addEventListener('click', event => { if (!event.target.closest('button')) act('advance'); });
-primary.addEventListener('click', () => {
-  const { stage } = flow.state;
-  act(stage === 'demo-end' ? 'replay' : stage === 'freeplay-end' ? 'freeplay' :
-    flow.match.state.phase === 'paused' ? 'pause' : 'start');
+let storage;
+try { storage = window.localStorage; } catch { /* Session-only progress. */ }
+const progress = loadProgress(storage);
+const audio = createSound(progress);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let flow, connection, remote, lastScene, dragTarget;
+let previousTime = performance.now();
+
+const input = createInput(window, {
+  onAction: name => {
+    if (name === 'start' && !get('panel').hidden) get('primary').click();
+    else act(name);
+  },
+  onBlur: hold, onAdvance: () => act('advance'),
+  isDialogue: () => !!flow?.line, isHorizontal: () => !!flow?.level.kind,
+  enabled: () => !get('game').hidden && !get('modal').open,
+  isPlaying: () => currentGame()?.phase === 'playing',
 });
-pause.addEventListener('click', () => act('pause'));
-restart.addEventListener('click', () => act('restart'));
-skip.addEventListener('click', () => act('skip'));
-element('freeplay').addEventListener('click', () => act('freeplay'));
-element('back-story').addEventListener('click', () => act('replay'));
 
-function positionBubble() {
-  const line = flow.line;
-  if (!line) return;
-  const side = line.speaker === 'J' ? 'left' : 'right', p = flow.match.state[side];
-  const scaleX = court.clientWidth / 650, scaleY = court.clientHeight / 650;
-  const placement = placeSpeechBubble({ side, anchorX: (p.x + p.width / 2) * scaleX,
-    anchorY: (p.y + p.height / 2) * scaleY, courtWidth: court.clientWidth, courtHeight: court.clientHeight,
-    width: bubble.offsetWidth, height: bubble.offsetHeight, gap: (p.width / 2 + 12) * scaleX });
-  bubble.style.left = `${placement.left}px`; bubble.style.top = `${placement.top}px`;
-  bubble.dataset.side = side;
-  tail.style.left = `${side === 'left' ? placement.left - 7 : placement.left + bubble.offsetWidth - 7}px`;
-  tail.style.top = `${placement.top + placement.tailY - 7}px`;
-  tail.dataset.side = side;
+get('mascot').src = mascot;
+bindMenu();
+bindCourt();
+goHome();
+requestAnimationFrame(frame);
+
+function currentGame() {
+  return flow?.match.state || remote?.match;
 }
-new ResizeObserver(positionBubble).observe(court);
 
-function updateScene() {
-  const { stage, mode, conversation, line: index } = flow.state;
-  const match = flow.match.state, paused = match.phase === 'paused' && !flow.line;
-  const key = `${stage}/${conversation}/${index}/${match.phase}`;
-  if (shownScene === key) return;
-  shownScene = key; input.clear();
-  bubble.hidden = !flow.line;
-  tail.hidden = !flow.line;
-  panel.hidden = !!flow.line || (['practice', 'match', 'freeplay'].includes(stage) && !paused);
-  pause.disabled = !['practice', 'match', 'freeplay'].includes(stage);
-  pause.textContent = paused ? 'Resume' : 'Pause';
-  restart.textContent = mode === 'story' ? 'Replay intro' : 'Restart';
-  element('freeplay').hidden = mode === 'freeplay';
-  element('back-story').hidden = mode !== 'freeplay';
-  skip.hidden = mode !== 'story' || !['dialogue', 'practice-ready', 'practice'].includes(stage) ||
-    (stage === 'dialogue' && ['win', 'lose'].includes(conversation));
-  element('mode-hint').textContent = mode === 'freeplay' ? 'Free play - first to two.' :
-    stage === 'practice' ? 'Practice: move J, then return once. Misses are free retries.' : 'Chapter 01 - experimental dialogue';
-  if (flow.line) {
-    element('speaker').textContent = flow.line.speaker;
-    element('dialogue-line').textContent = flow.line.text;
-    element('line-progress').textContent = `${index + 1} / ${dialogue[conversation].length}`;
-    positionBubble(); advance.focus({ preventScroll: true });
-    element('status').textContent = `${flow.line.speaker}: ${flow.line.text}`;
+function storePreferences() {
+  updateMenu(progress);
+  if (!saveProgress(storage, progress)) setText('record', 'Progress saved for this session');
+}
+
+function bindMenu() {
+  document.addEventListener('pointerdown', audio.unlock);
+  document.addEventListener('keydown', audio.unlock);
+  document.addEventListener('click', event => {
+    if (event.target.closest('button')) audio.select();
+  });
+  get('story').onclick = () => startSolo({ chapter: progress.cleared % chapters.length });
+  get('chapters').onclick = () => showChapters(progress.cleared, chapter => startSolo({ chapter }));
+  get('choose-free').onclick = () => showRules(exhibition => startSolo({ exhibition }));
+  get('choose-online').onclick = () => showOnline(joinCourt);
+  get('home').onclick = goHome;
+  get('help').onclick = () => { hold(); showHelp(); };
+  get('close').onclick = () => get('modal').close();
+  get('modal').onclick = event => {
+    if (event.target !== get('modal')) return;
+    const { left, right, top, bottom } = event.target.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+      get('modal').close();
+    }
+  };
+  get('difficulty').onchange = event => {
+    progress.difficulty = event.target.value;
+    storePreferences();
+  };
+  get('audio').onclick = () => {
+    progress.sound = !progress.sound;
+    audio.unlock();
+    storePreferences();
+  };
+  get('fullscreen').hidden = !document.fullscreenEnabled;
+  get('fullscreen').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { get('fullscreen').hidden = true; }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    get('fullscreen').setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Full screen');
+  });
+}
+
+function bindCourt() {
+  get('pause').onclick = () => act('pause');
+  get('leave').onclick = goHome;
+  get('skip').onclick = () => act('skip');
+  get('swing').onclick = () => act('swing');
+  get('boost').onclick = () => {
+    const state = currentGame();
+    const paddle = state[remote?.side || 'left'];
+    const towardBall = state.ball.y + state.ball.height / 2 < paddle.y + paddle.height / 2 ? -1 : 1;
+    act((direction() || towardBall) < 0 ? 'dash-up' : 'dash-down');
+  };
+  for (const [id, sign] of [['negative', -1], ['positive', 1]]) {
+    const button = get(id);
+    button.onpointerdown = event => {
+      button.setPointerCapture(event.pointerId);
+      input.steer(sign);
+    };
+    button.onlostpointercapture = () => input.steer(0);
+    button.onkeydown = event => {
+      if (['Space', 'Enter'].includes(event.code)) input.steer(sign);
+    };
+    button.onkeyup = () => input.steer(0);
+    button.onblur = () => { if (!button.matches(':active')) input.steer(0); };
+  }
+  canvas.onpointerdown = event => {
+    canvas.setPointerCapture(event.pointerId);
+    aimAtPointer(event);
+  };
+  canvas.onpointermove = event => {
+    if (canvas.hasPointerCapture(event.pointerId)) aimAtPointer(event);
+  };
+  canvas.onlostpointercapture = () => { dragTarget = undefined; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); });
+  window.addEventListener('pagehide', () => { if (connection) goHome(); });
+  get('ball-speed').hidden = !new URLSearchParams(location.search).has('debug');
+}
+
+function aimAtPointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  const fraction = flow?.level.kind ? (event.clientX - rect.left) / rect.width : (event.clientY - rect.top) / rect.height;
+  dragTarget = fraction * 650;
+}
+
+function direction() {
+  const state = currentGame();
+  if (dragTarget === undefined || !state) return input.intent();
+  const paddle = state.paddle || state[remote?.side || 'left'];
+  const center = state.kind ? paddle.x + paddle.width / 2 : paddle.y + paddle.height / 2;
+  const offset = dragTarget - center;
+  return Math.abs(offset) < (remote ? 13 : 4) ? 0 : Math.sign(offset);
+}
+
+function releaseControls() {
+  dragTarget = undefined;
+  input.clear();
+  connection?.send(0);
+}
+
+function hold() {
+  releaseControls();
+  if (flow) act('hold');
+}
+
+function showCourt(visible) {
+  releaseControls();
+  audio.reset();
+  get('menu').hidden = visible;
+  get('menu-footer').hidden = visible;
+  get('game').hidden = !visible;
+  get('panel').hidden = true;
+  get('touch').hidden = true;
+  get('skip').hidden = true;
+  get('pause').hidden = true;
+  lastScene = null;
+  previousTime = performance.now();
+  window.scrollTo(0, 0);
+}
+
+function goHome() {
+  connection?.close();
+  flow = remote = connection = undefined;
+  showCourt(false);
+  updateMenu(progress);
+}
+
+function startSolo(options) {
+  showCourt(true);
+  flow = createIntro({ ...options, difficulty: progress.difficulty, onClear: index => {
+    progress.cleared = Math.max(progress.cleared, index + 1);
+    storePreferences();
+  } });
+  updateScene();
+}
+
+function joinCourt() {
+  connection?.close();
+  connection = remote = undefined;
+  showCourt(true);
+  updateSidebar(level, 'online');
+  setText('chapter-title', 'J vs N');
+  setText('subtitle', 'Joining court…');
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  showPanel({ tag: 'Online', title: 'Finding a court', copy: 'Connecting…', label: 'Cancel', action: goHome });
+  connection = connectOnline({
+    onState(update) {
+      remote = update;
+      if (!get('panel').hidden) get('primary').blur();
+      get('panel').hidden = true;
+      get('touch').hidden = remote.waiting;
+      const name = remote.side === 'left' ? 'J' : 'N';
+      setText('chapter-title', 'You are ' + name);
+      setText('subtitle', remote.status);
+      setText('status', name + ' · ' + remote.status);
+    },
+    onError(error) {
+      connection = remote = undefined;
+      get('touch').hidden = true;
+      showPanel({ tag: 'Online', title: 'Court closed', copy: error.message,
+        label: 'Join again', action: joinCourt, extra: 'Main menu', alternate: goHome });
+    },
+  });
+}
+
+function act(name) {
+  if (connection) {
+    if (name === 'dash-up' || name === 'dash-down') connection.dash(name === 'dash-up' ? -1 : 1);
     return;
   }
-  const scenes = {
-    'practice-ready': ['A return, not an exam', 'Move with W / S or Up / Down. Return the ball once after moving. Missing costs nothing; try again or skip practice.', 'Start practice'],
-    'match-ready': ['Now it counts', level.objective, 'Start match'],
-    'freeplay-ready': ['J versus N', level.objective, 'Start match'],
-    'freeplay-end': [match.winner === 'left' ? 'J takes the round' : 'N takes the round', 'First to two. Ready for another?', 'Play again'],
-    'demo-end': ['Next: JoB', 'J heads toward work with more questions than qualifications. End of this experimental demo.', 'Replay intro'],
-  };
-  const scene = paused ? ['Take a breath', 'The court is waiting. Resume when you are ready.', 'Resume'] : scenes[stage];
-  if (scene) {
-    [heading.textContent, copy.textContent, primary.textContent] = scene;
-    primary.focus({ preventScroll: true });
-  }
-  element('status').textContent = stage === 'practice' ? 'Move J, then return once. No points in practice.' :
-    scene ? scene[0] : 'Match in progress. First to two.';
+  if (!flow) return;
+  flow.action(name);
+  updateScene();
 }
 
-let previousTime;
-function frame(time) {
-  const elapsed = previousTime === undefined ? 0 : (time - previousTime) / 1000;
-  previousTime = time; flow.step(elapsed, { left: input.intent });
-  const opening = flow.state.stage === 'dialogue' && flow.state.conversation === 'opening';
-  render(c, flow.match.state, level, { showOpponent: flow.showOpponent, showBall: flow.showOpponent,
-    showObstacle: !opening, showScores: !opening && !flow.match.state.practice });
-  updateScene(); positionBubble();
-  const text = ballSpeedText(flow.match.state);
-  if (element('ball-speed').textContent !== text) element('ball-speed').textContent = text;
+function updateScene() {
+  const { chapter, mode, stage, conversation, line } = flow.state;
+  const game = flow.match.state;
+  const key = [chapter, mode, stage, conversation, line, game.phase].join('/');
+  if (key === lastScene) return;
+  lastScene = key;
+  releaseControls();
+  updateSidebar(flow.level, mode, chapter, game.practice);
+  const playing = game.phase === 'playing';
+  get('skip').hidden = !(stage === 'practice-ready' || stage === 'practice' ||
+    (stage === 'dialogue' && ['opening', 'afterPractice'].includes(conversation)));
+  get('pause').hidden = !playing;
+  get('touch').hidden = !playing;
+  const scene = sceneContent(flow, act, goHome);
+  if (scene) return showPanel(scene);
+  get('panel').hidden = true;
+  document.activeElement?.blur();
+  setText('status', flow.level.title + '. ' + get('objective').textContent);
+}
+
+function frame(now) {
+  const seconds = Math.min((now - previousTime) / 1000, 0.1);
+  previousTime = now;
+  if (flow) {
+    const intent = direction();
+    flow.step(seconds, { left: () => intent });
+    updateScene();
+  } else if (remote) connection.send(direction());
+  if (currentGame()) paintGame();
   requestAnimationFrame(frame);
 }
-updateScene(); requestAnimationFrame(frame);
+
+function paintGame() {
+  const state = currentGame();
+  const side = remote?.side || 'left';
+  const opening = flow?.state.stage === 'dialogue' && flow.state.conversation === 'opening';
+  const visibleRival = flow?.showOpponent ?? true;
+  render(c, state, flow?.level || level, {
+    showOpponent: visibleRival, showBall: visibleRival,
+    showScores: !opening && !state.practice, showObstacle: !opening, motion: !reducedMotion.matches,
+  });
+  audio.watch(state, side);
+  setText('active-effects', effectText(state, side));
+  if (!get('ball-speed').hidden) setText('ball-speed', ballSpeedText(state));
+}

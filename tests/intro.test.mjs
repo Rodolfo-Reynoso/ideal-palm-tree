@@ -42,7 +42,8 @@ test('J opens alone, N arrives, and reading dialogue never runs physics or serve
   flow.action('advance'); assert.equal(flow.state.stage, 'practice-ready');
   flow.step(60, still); assert.equal(flow.match.state.phase, 'ready');
   assert.equal(flow.match.state.ball.vx, 0);
-  assert.ok(Object.values(dialogue).flat().every(line => !/\bOH\b/.test(line.text)));
+  const openingLines = Object.values(dialogue).filter(Array.isArray).flat();
+  assert.ok(openingLines.every(line => !/\bOH\b/.test(line.text)));
 });
 
 test('practice is unscored, retries misses, then requires movement and a return', () => {
@@ -76,7 +77,7 @@ test('an automatic practice return before moving does not satisfy the lesson', (
   leftReturn(flow); assert.equal(flow.state.conversation, 'afterPractice');
 });
 
-test('first-to-two wins and losses both close with dialogue and only a JoB teaser', () => {
+test('winning the opening match unlocks JoB while a loss offers another match against N', () => {
   for (const winner of ['left', 'right']) {
     const flow = make(); flow.action('skip');
     assert.equal(flow.state.stage, 'match-ready'); flow.action('start');
@@ -90,8 +91,21 @@ test('first-to-two wins and losses both close with dialogue and only a JoB tease
     const lines = [];
     while (flow.line) { lines.push(flow.line.text); flow.action('advance'); }
     assert.ok(lines.some(line => line.includes('JoB')));
-    assert.equal(flow.state.stage, 'demo-end');
+    assert.equal(flow.state.stage, winner === 'left' ? 'cleared' : 'retry');
     flow.step(120, still); assert.deepEqual(flow.match.state, completed);
+    flow.action('next');
+    if (winner === 'left') {
+      assert.equal(flow.level.id, 'job');
+      assert.equal(flow.state.stage, 'dialogue');
+      assert.equal(flow.line.speaker, 'B');
+      assert.equal(flow.match.state.remaining, 8);
+    } else {
+      assert.equal(flow.state.stage, 'retry');
+      flow.action('skip');
+      assert.equal(flow.state.stage, 'match-ready');
+      assert.equal(flow.level.id, 'j');
+      assert.deepEqual(flow.match.state.scores, { left: 0, right: 0 });
+    }
     flow.action('replay'); assert.equal(flow.state.stage, 'dialogue'); assert.equal(flow.state.conversation, 'opening');
     assert.equal(flow.state.line, 0); assert.equal(flow.showOpponent, false);
     assert.deepEqual(flow.match.state.scores, { left: 0, right: 0 });

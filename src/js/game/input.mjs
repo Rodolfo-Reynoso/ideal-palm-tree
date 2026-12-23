@@ -1,31 +1,82 @@
-const up = new Set(['KeyW', 'ArrowUp']);
-const down = new Set(['KeyS', 'ArrowDown']);
+const negative = new Set(['KeyW', 'KeyA', 'ArrowUp', 'ArrowLeft']);
+const positive = new Set(['KeyS', 'KeyD', 'ArrowDown', 'ArrowRight']);
 
-export function createInput(target, { onAction, onBlur, isDialogue = () => false, onAdvance } = {}) {
-  const held = new Set();
-  const keydown = (event) => {
-    const advanceKey = event.code === 'Enter' || event.code === 'Space';
-    if (advanceKey && (isDialogue() || event.repeat)) {
+export function createInput(target, {
+  onAction, onBlur, isDialogue = () => false, onAdvance, enabled = () => true,
+  isHorizontal = () => false, isPlaying = () => false,
+} = {}) {
+  const held = new Map();
+  let previousTap;
+  let pointerIntent = 0;
+
+  function pressDirection(key, direction, time) {
+    if (held.has(key)) return;
+    held.set(key, direction);
+    if (previousTap?.key === key && time - previousTap.time < 250 && !isHorizontal()) {
+      onAction?.(direction < 0 ? 'dash-up' : 'dash-down');
+      previousTap = null;
+    } else {
+      previousTap = { key, time };
+    }
+  }
+
+  function keydown(event) {
+    if (!enabled() || event.ctrlKey || event.altKey || event.metaKey) return;
+    const { code, repeat } = event;
+    const confirm = code === 'Enter' || code === 'Space';
+    if (confirm && repeat) return event.preventDefault();
+    if (confirm && isDialogue() && (event.target?.tagName !== 'BUTTON' || event.target.id === 'primary')) {
       event.preventDefault();
-      if (!event.repeat && isDialogue()) onAdvance?.();
-      return; // Suppress native button activation and held-key auto-advancing.
+      return onAdvance?.();
     }
-    if (up.has(event.code) || down.has(event.code)) { event.preventDefault(); held.add(event.code); }
-    if (!event.repeat && (event.code === 'Escape' || event.code === 'KeyP')) onAction?.('pause');
-    if (!event.repeat && event.code === 'Enter' && event.target?.tagName !== 'BUTTON') {
-      event.preventDefault(); onAction?.('start');
+    if (code === 'Escape' || code === 'KeyP') {
+      if (!repeat) onAction?.('pause');
+      return;
     }
-  };
-  const keyup = (event) => held.delete(event.code);
-  const blur = () => { held.clear(); onBlur?.(); };
+    if (code === 'Space' && isPlaying() && event.target?.tagName !== 'BUTTON') {
+      event.preventDefault();
+      onAction?.('swing');
+      return;
+    }
+    if (code === 'Enter' && event.target?.tagName !== 'BUTTON') {
+      event.preventDefault();
+      onAction?.('start');
+      return;
+    }
+    if (negative.has(code) || positive.has(code)) {
+      event.preventDefault();
+      if (!repeat) pressDirection(code, negative.has(code) ? -1 : 1, event.timeStamp);
+    } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
+      if (!repeat && intent()) onAction?.(intent() < 0 ? 'dash-up' : 'dash-down');
+    }
+  }
+
+  function intent() {
+    if (pointerIntent) return pointerIntent;
+    let up = false, down = false;
+    for (const direction of held.values()) {
+      if (direction > 0) down = true;
+      else up = true;
+    }
+    return Number(down) - Number(up);
+  }
+
+  function clear() {
+    held.clear();
+    previousTap = null;
+    pointerIntent = 0;
+  }
+
+  const keyup = event => held.delete(event.code);
+  const blur = () => { clear(); onBlur?.(); };
   target.addEventListener('keydown', keydown);
   target.addEventListener('keyup', keyup);
   target.addEventListener('blur', blur);
   return {
-    intent: () => Number([...held].some(code => down.has(code))) - Number([...held].some(code => up.has(code))),
-    clear: () => held.clear(),
+    intent, clear,
+    steer: direction => { pointerIntent = direction; },
     destroy() {
-      held.clear();
+      clear();
       target.removeEventListener('keydown', keydown);
       target.removeEventListener('keyup', keyup);
       target.removeEventListener('blur', blur);

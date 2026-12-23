@@ -1,53 +1,43 @@
-# ideal-palm-tree
-John Pong
+# John Pong
 
-Vanilla JavaScript and Canvas 2D. No React, TypeScript, or multiplayer server.
+[Play John Pong](https://johnpong.boredpotatoe.com/)
 
-## Run and verify
+A letter called J is missing the rest of a name. Play six chapters, try a rule in Free Play, or join a live two-player court. Story wins, difficulty and sound settings stay in the current browser when local storage is available.
 
-Use a current Node.js LTS release (Node 24 was used for verification).
+## Play
+
+| Chapter | Goal |
+| --- | --- |
+| J vs N | Move once and return a practice ball. Beat N to two points. Three hits break the gold block and give the last returning paddle 50% more height for 15 seconds. |
+| JoB | Break all eight parcels before losing your last ball. |
+| JoY | Beat Y to two. Swing just before a return for a smash. Hit the opponent or pass them to score. Hit the top or bottom first and they score. |
+| OH⁻ | Hit the moving boss three times to take away its minus sign. |
+| JoN | Beat N to two by following the solid ball. Hollow copies never score. |
+| JohN | Win three points with growth, spin, giant ball, decoys and swings in the same match. |
+
+Move with W/S or the up/down arrows. Double-tap a direction or hold it and press Shift to dash. The burst costs one second of half-speed recovery. Space swings on the courts that allow it. In JoB and OH⁻ use A/D or left/right. A central hit aims at a target and an edge hit steers. Dragging on the court or using the touch controls also works.
+
+Press Enter to advance dialogue and P or Escape to pause a solo match. Losing lets you retry the chapter. Wins unlock the next chapter. Use Chapters to replay earlier ones. Free Play offers seven rules and does not change story progress. Add `?debug` to see measured ball velocity.
+
+## Run locally
+
+Use Node.js 24 and npm. From the project root run the following commands.
 
 ```sh
 npm ci
 npm test
-npm run build
 npm start
 ```
 
-The development server uses port 8080. Stop your own server with Ctrl+C.
+Open http://127.0.0.1:8080. Start builds the production client and serves both static files and online courts. The server accepts HOST, PORT and MAX_PLAYERS. For development, leave this server running and start `npm run dev` in a second terminal. The development client on port 8081 proxies online requests to port 8080.
 
-## First encounter
+`npm run test:browser` needs Chrome installed or a supported Playwright browser channel set with BROWSER_CHANNEL. It builds the game and checks the actual canvas, story controls, small layouts and two browser sessions against a temporary loopback server.
 
-J starts alone, N interrupts, and an unscored practice asks you to move and return
-the ball once. A first-to-two match follows; win or lose, a short conversation
-points toward JoB and ends the demo. Dialogue is experimental and lives in
-`src/js/game/story.mjs`; no JoB level or later identity reveal is implemented.
+## Design and deployment
 
-Click a bubble/Continue or press Enter/Space to advance. Reading never advances
-the simulation, and held advance keys cannot start a serve. W/S or Up/Down move J;
-P/Escape pause or resume active play. Losing focus pauses and clears held keys.
-Replay intro starts over; Skip to match and Free play bypass the lesson. Practice
-misses cost no points and always offer another serve. Free play retains first-to-two
-matches and has a Story intro button to return. Movement currently requires a keyboard.
-
-The ball is a filled circle with matching circular contact checks. Every distinct
-paddle, wall, or yellow-block impact adds 10 px/s; serves reset to 250. Three hits
-break the yellow block and enlarge the last paddle to hit the ball for 15 seconds
-of active game time. No boost is awarded if no paddle has hit the ball yet.
-
-## Code map
-
-- `src/js/index.js`: browser entry, scene UI, animation lifecycle.
-- `src/js/game/intro.mjs`: experimental dialogue/practice/match/demo flow.
-- `src/js/game/speech.mjs`: scaled speech-bubble placement.
-- `src/js/game/match.mjs`: DOM-free state, scoring, collisions, bot, timed effects.
-- `src/js/game/input.mjs`: held keys and focus handling.
-- `src/js/game/render.mjs`: Canvas drawing; never mutates match state.
-- `src/js/components/config.js`: fixed logical court size; CSS scales display.
-- `tests/match.test.mjs`: Node tests for rules, transitions, input and rendering.
-- `tests/intro.test.mjs`: story branches, practice, dialogue input, circle and bubble checks.
-
-Controllers return a vertical intent from -1 to 1. Keyboard and bot controllers
-share this interface; a remote controller can be added later. The local browser
-still owns simulation today. Human takeover will need stable participant IDs,
-server-authoritative simulation, and an explicit join/leave protocol.
+- Chapter definitions and Free Play rules live in `src/js/game/story.mjs`. The campaign in `intro.mjs` chooses a court, pauses for dialogue and handles retries and clears.
+- `match.mjs` controls the rally. `powers.mjs` manages timed abilities and `opponent.mjs` samples the ball at difficulty-dependent intervals. `arcade.mjs` drives the parcel and boss encounters.
+- `render.mjs` draws the game. `interface.mjs` supplies the menu and scene content. `index.js` connects browser controls, sound, progress and network sessions.
+- `server/courts.mjs` pairs players. The first player faces a bot. A second joins on the next serve at 0–0. A third starts a separate court. Leaving returns the vacant seat to a bot. The server runs the simulation and streams updates. Matches are first to two with automatic rematches. Idle players leave after two minutes without control changes.
+- `npm run build` produces the static files in `dist/`. To host online play, keep `server/` and `src/js/game/` alongside that directory and run `npm run serve` or `node server/index.mjs`. Only the contents of `dist/` belong in the web root.
+- The example systemd and Nginx files in `deploy/` use a release symlink at `/opt/johnpong/current`, a separate Node runtime, and an existing HTTPS certificate. Keep the original Host header and disable buffering on online requests. Restart the service when switching releases. Active matches are in memory and will end on restart.

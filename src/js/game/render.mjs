@@ -1,48 +1,198 @@
 import { WIDTH, HEIGHT } from './match.mjs';
 
-export function render(c, state, level, { showOpponent = true, showBall = true, showObstacle = true, showScores = true } = {}) {
-  c.save();
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  const background = c.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, '#090e25'); background.addColorStop(1, '#172d58');
-  c.fillStyle = background; c.fillRect(0, 0, WIDTH, HEIGHT);
-  c.strokeStyle = '#ffffff18'; c.setLineDash([5, 12]);
-  c.beginPath(); c.moveTo(WIDTH / 2, 110); c.lineTo(WIDTH / 2, HEIGHT - 20); c.stroke(); c.setLineDash([]);
-  c.fillStyle = '#f3f3f0'; c.font = '18px sans-serif';
-  if (showScores) {
-    c.fillText(level.playerInitial, 150, 35); c.fillText(level.opponentInitial, 500, 35);
-    c.font = '36px sans-serif'; c.fillText(state.scores.left, 150, 75); c.fillText(state.scores.right, 500, 75);
+const paper = '#fff7e1';
+const orange = '#ff654a';
+const yellow = '#ffce4d';
+const sky = '#64dccd';
+const dark = '#142137';
+
+function label(c, text, x, y, size, color = paper, max = WIDTH) {
+  c.fillStyle = color;
+  c.font = '900 ' + size + 'px "Barlow Condensed", sans-serif';
+  c.fillText(text, x, y, max);
+}
+
+function box(c, body, color, radius = 6) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.roundRect(body.x, body.y, body.width, body.height, radius);
+  c.fill();
+}
+
+function paintCourt(c, level) {
+  c.fillStyle = ({ job: '#153c43', joy: '#362647', oh: '#2a2547', jon: '#193249', john: '#272442' })[level.id] || dark;
+  c.fillRect(0, 0, WIDTH, HEIGHT);
+  c.fillStyle = '#ffffff12';
+  for (let x = 13; x < WIDTH; x += 26)
+    for (let y = 13; y < HEIGHT; y += 26) c.fillRect(x, y, 2, 2);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.strokeStyle = '#fff7e137';
+  c.lineWidth = 2;
+  c.setLineDash([8, 10]);
+  c.beginPath();
+  c.moveTo(level.kind ? 0 : WIDTH / 2, level.kind ? 104 : 0);
+  c.lineTo(level.kind ? WIDTH : WIDTH / 2, level.kind ? 104 : HEIGHT);
+  c.stroke();
+  c.setLineDash([]);
+}
+
+function drawPaddle(c, paddle, letter, ink) {
+  const midX = paddle.x + paddle.width / 2;
+  const midY = paddle.y + paddle.height / 2;
+  const powered = paddle.swingRemaining || paddle.dashRemaining || paddle.boostRemaining;
+  const color = powered ? yellow : ink;
+  if (paddle.swingRemaining || paddle.dashRemaining) {
+    c.shadowColor = color;
+    c.shadowBlur = 20;
   }
-  for (const [p, initial, color] of [[state.left, level.playerInitial, '#f5f4ed'], [state.right, level.opponentInitial, '#87dfb6']]) {
-    if (p === state.right && !showOpponent) continue;
-    // Visible backing equals collision geometry; glyph metrics never change physics.
-    c.fillStyle = p.boostRemaining > 0 ? '#e8bd4240' : '#ffffff18'; c.fillRect(p.x, p.y, p.width, p.height);
-    c.strokeStyle = color; c.strokeRect(p.x, p.y, p.width, p.height);
-    c.fillStyle = color; c.font = `${p.height * 0.95}px sans-serif`;
-    c.fillText(initial, p.x + p.width / 2, p.y + p.height / 2, p.width - 6);
+  box(c, paddle, color, 10);
+  c.shadowBlur = 0;
+  c.save();
+  if (paddle.spinRemaining) {
+    c.translate(midX, midY);
+    c.rotate(paddle.spinAngle);
+    label(c, letter, 0, 0, 48, dark, 36);
+  } else {
+    label(c, letter, midX, midY, 54, dark, 36);
+  }
+  c.restore();
+  if (paddle.recoveryRemaining) {
+    c.fillStyle = dark;
+    c.fillRect(paddle.x + 5, paddle.y + 6, 34 * paddle.recoveryRemaining, 5);
+  }
+}
+
+function drawRally(c, state, level, { showOpponent, showScores, showObstacle }) {
+  if (showScores) {
+    label(c, state.scores.left, 253, 60, 72, '#ff9784');
+    label(c, state.scores.right, 397, 60, 72, sky);
   }
   if (showObstacle && state.obstacle.active) {
-    const o = state.obstacle;
-    c.fillStyle = '#ebc45a'; c.fillRect(o.x, o.y, o.width, o.height);
-    c.fillStyle = '#111a2c'; c.font = '16px sans-serif';
-    c.fillText(`${o.hits} hits`, o.x + o.width / 2, o.y + o.height / 2);
+    const block = state.obstacle;
+    box(c, block, yellow, 5);
+    for (let i = 0; i < block.hits; i++) {
+      c.fillStyle = dark;
+      c.fillRect(block.x + 14 + 23 * i, block.y + 8, 16, 12);
+    }
   }
-  const b = state.ball;
+  drawPaddle(c, state.left, level.playerInitial || 'J', orange);
+  if (showOpponent) drawPaddle(c, state.right, level.opponentInitial, sky);
+}
+
+function drawPackages(c, bricks) {
+  for (const brick of bricks) {
+    if (!brick.active) continue;
+    box(c, brick, brick.row ? '#e69048' : '#eeb96a', 4);
+    c.fillStyle = '#ffdd9a';
+    c.fillRect(brick.x + 56, brick.y, 24, 46);
+    c.fillStyle = '#fff6d9';
+    c.fillRect(brick.x + 88, brick.y + 11, 36, 24);
+    c.fillStyle = dark;
+    for (const mark of [0, 3, 5, 9, 13, 15, 19, 22]) c.fillRect(brick.x + 93 + mark, brick.y + 16, 1.8, 14);
+    label(c, '↑↑', brick.x + 25, brick.y + 23, 23, dark);
+  }
+}
+
+function drawBoss(c, boss) {
+  const friendly = !boss.hp;
+  const ink = friendly ? sky : boss.flash > 0 ? paper : '#d0a3ff';
+  box(c, boss, ink, 20);
+  const center = boss.x + boss.width / 2;
+  label(c, friendly ? 'OH' : 'OH⁻', center, boss.y + 39, 62, dark);
+  for (let i = 0; i < boss.hp; i++) {
+    c.fillStyle = dark;
+    c.fillRect(center - 44 + 32 * i, boss.y + 68, 24, 6);
+  }
+  label(c, friendly ? '◡' : '×', center - 79, boss.y + 42, 36, dark);
+  label(c, friendly ? '◡' : '×', center + 79, boss.y + 42, 36, dark);
+}
+
+function drawArcade(c, state) {
+  const title = state.boss ? 'CHARGES' : 'PARCELS';
+  label(c, title + '   ' + state.remaining + ' / ' + state.total, 147, 51, 33, yellow);
+  label(c, 'LIVES   ' + state.lives + ' / ' + state.maxLives, 516, 51, 33, paper);
+  if (state.boss) drawBoss(c, state.boss);
+  else drawPackages(c, state.bricks);
+  box(c, state.paddle, orange, 10);
+  const middle = state.paddle.x + state.paddle.width / 2;
+  c.fillStyle = paper;
+  c.fillRect(middle - 21, state.paddle.y + 9, 42, 6);
+}
+
+function drawMotion(c, ball, smash) {
+  const speed = Math.hypot(ball.vx, ball.vy);
+  if (speed < 270) return;
+  const dx = ball.vx / speed, dy = ball.vy / speed;
+  const radius = ball.width / 2;
+  const length = Math.min(70, (speed - 260) * 0.12);
+  c.save();
+  c.strokeStyle = smash ? yellow : '#fff7e188';
+  c.lineCap = 'round';
+  for (const offset of [0, -0.5, 0.5]) {
+    const x = ball.x + radius - dy * radius * offset;
+    const y = ball.y + radius + dx * radius * offset;
+    const start = radius + 4;
+    const end = start + length * (1 - Math.abs(offset));
+    c.lineWidth = offset === 0 ? 4 : 2;
+    c.beginPath();
+    c.moveTo(x - dx * start, y - dy * start);
+    c.lineTo(x - dx * end, y - dy * end);
+    c.stroke();
+  }
+  c.restore();
+}
+
+function drawBall(c, ball, fake, smash) {
+  const radius = ball.width / 2;
+  c.beginPath();
+  c.arc(ball.x + radius, ball.y + radius, radius, 0, Math.PI * 2);
+  if (fake) {
+    c.strokeStyle = '#b0dbf1';
+    c.lineWidth = 3;
+    c.stroke();
+    return;
+  }
+  c.fillStyle = smash ? yellow : paper;
+  c.shadowColor = smash ? orange : '#fff7e166';
+  c.shadowBlur = smash ? 24 : 9;
+  c.fill();
+  c.shadowBlur = 0;
+}
+
+function drawServe(c, state) {
+  if (!state.serveRemaining || !state.serveVelocity) return;
+  const { ball, serveVelocity, boss } = state;
+  const centerX = ball.x + ball.width / 2;
+  const centerY = ball.y + ball.height / 2;
+  c.save();
+  c.translate(centerX, centerY + (boss ? 50 : -50));
+  c.rotate(Math.atan2(serveVelocity.vy, serveVelocity.vx));
+  c.strokeStyle = yellow;
+  c.lineWidth = 5;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-20, 0);
+  c.lineTo(20, 0);
+  c.moveTo(9, -11);
+  c.lineTo(20, 0);
+  c.lineTo(9, 11);
+  c.stroke();
+  c.restore();
+  label(c, 'SERVE  ' + Math.ceil(state.serveRemaining), 325, state.kind ? 384 : 395, 24, yellow);
+}
+
+export function render(c, state, level, options = {}) {
+  const { showBall = true, showScores = true, showObstacle = true, showOpponent = true } = options;
+  c.save();
+  paintCourt(c, level);
+  if (state.kind) drawArcade(c, state);
+  else drawRally(c, state, level, { showOpponent, showScores, showObstacle });
   if (showBall) {
-    c.fillStyle = '#f3f3f0';
-    c.beginPath(); c.arc(b.x + b.width / 2, b.y + b.height / 2, b.width / 2, 0, Math.PI * 2); c.fill();
-  }
-  if (showBall && ['playing', 'paused'].includes(state.phase) && state.serveRemaining > 0 && state.serveVelocity) {
-    c.save();
-    c.translate(b.x + b.width / 2, b.y + b.height / 2 - 50);
-    c.rotate(Math.atan2(state.serveVelocity.vy, state.serveVelocity.vx));
-    c.strokeStyle = '#ebc45a'; c.lineWidth = 3; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-22, 0); c.lineTo(22, 0);
-    c.moveTo(14, -8); c.lineTo(22, 0); c.lineTo(14, 8); c.stroke();
-    c.restore();
-  }
-  if (state.phase === 'playing' && state.serveRemaining > 0) {
-    c.font = '18px sans-serif'; c.fillText(`Serve in ${Math.ceil(state.serveRemaining)}`, WIDTH / 2, HEIGHT / 2 + 48);
+    for (const fake of state.decoys || []) drawBall(c, fake, true);
+    if (options.motion) drawMotion(c, state.ball, state.dingerSide);
+    drawBall(c, state.ball, false, state.dingerSide);
+    drawServe(c, state);
   }
   c.restore();
 }

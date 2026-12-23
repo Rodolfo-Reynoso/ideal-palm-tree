@@ -1,9 +1,25 @@
+import { createRallyPowers } from './powers.mjs';
+import { createOpponent } from './opponent.mjs';
+export { botIntent } from './opponent.mjs';
+
 export const WIDTH = 650;
 export const HEIGHT = 650;
 const BALL_SPEED = 250;
 const COLLISION_SPEED_INCREMENT = 10;
 const BASE_HEIGHT = 104;
+const PLAYER_SPEED = 370;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function createPaddle(x) {
+  return { x, y: (HEIGHT - BASE_HEIGHT) / 2, width: 44, height: BASE_HEIGHT, boostRemaining: 0 };
+}
+
+function resizePaddle(paddle, height) {
+  const centerY = paddle.y + paddle.height / 2;
+  paddle.height = height;
+  paddle.y = clamp(centerY - height / 2, 0, HEIGHT - height);
+}
+
 function circleContact(ball, rect, touching = false) {
   const radius = ball.width / 2, x = ball.x + radius, y = ball.y + radius;
   const dx = x - clamp(x, rect.x, rect.x + rect.width);
@@ -11,60 +27,73 @@ function circleContact(ball, rect, touching = false) {
   return touching ? dx * dx + dy * dy <= radius * radius : dx * dx + dy * dy < radius * radius;
 }
 
-// Controllers supply a vertical intent (-1..1). No DOM or network dependencies.
-export function botIntent(state) {
-  const delta = state.ball.y + state.ball.height / 2 - (state.right.y + state.right.height / 2);
-  return Math.abs(delta) < 6 ? 0 : Math.sign(delta);
-}
-
-export function createMatch({ targetScore = 2, random = Math.random, practice = false } = {}) {
+export function createMatch({
+  targetScore = 2, random = Math.random, practice = false, power = 'grow', difficulty = 'normal',
+} = {}) {
   const contacts = new Set();
-  const paddle = (x) => ({ x, y: (HEIGHT - BASE_HEIGHT) / 2, width: 44,
-    height: BASE_HEIGHT, boostRemaining: 0 });
-  const state = { phase: 'intro', left: paddle(18), right: paddle(WIDTH - 62),
+  const bots = { left: createOpponent(difficulty), right: createOpponent(difficulty) };
+  const hasBlock = !practice && (power === 'grow' || power === 'mix');
+  const state = { phase: 'intro', left: createPaddle(18), right: createPaddle(WIDTH - 62),
     ball: { x: 313, y: 313, width: 24, height: 24, vx: 0, vy: 0 },
-    obstacle: { x: 280, y: 170, width: 90, height: 28, hits: 3, active: true },
+    obstacle: { x: 280, y: 170, width: 90, height: 28, hits: 3, active: hasBlock },
+    power: practice ? 'none' : power, difficulty, notice: '', noticeRemaining: 0,
     scores: { left: 0, right: 0 }, targetScore, winner: null, practice, leftReturns: 0,
     serveRemaining: 0, serveVelocity: null, lastPaddle: null, obstacleContact: false };
 
+  const powers = createRallyPowers(state, { width: WIDTH, height: HEIGHT });
+  powers.prepareServe();
+
   function serve() {
     contacts.clear();
+    bots.left.reset();
+    bots.right.reset();
+    powers.prepareServe();
     Object.assign(state.ball, { x: (WIDTH - state.ball.width) / 2,
       y: (HEIGHT - state.ball.height) / 2, vx: 0, vy: 0 });
     // Pick once before the countdown so the cue and actual launch agree.
-    const angle = (random() - 0.5) * 1.2;
-    state.serveVelocity = {
-      vx: Math.cos(angle) * BALL_SPEED * (random() < 0.5 ? -1 : 1),
-      vy: Math.sin(angle) * BALL_SPEED,
-    };
-    if (practice) {
-      // Same 250 px/s baseline; aim the unscored practice serve toward J.
-      const dx = state.left.x + state.left.width - state.ball.x;
-      const dy = state.left.y + state.left.height / 2 - (state.ball.y + state.ball.height / 2);
-      const distance = Math.hypot(dx, dy);
-      state.serveVelocity = { vx: dx / distance * BALL_SPEED, vy: dy / distance * BALL_SPEED };
-    }
+    state.serveVelocity = practice ? practiceServe() : randomServe();
     state.serveRemaining = 1.2;
     state.lastPaddle = null;
     state.obstacleContact = false;
   }
 
-  function action(name) {
+  function randomServe() {
+    const angle = (random() - 0.5) * 1.2;
+    return {
+      vx: Math.cos(angle) * BALL_SPEED * (random() < 0.5 ? -1 : 1),
+      vy: Math.sin(angle) * BALL_SPEED,
+    };
+  }
+
+  function practiceServe() {
+    const dx = state.left.x + state.left.width - state.ball.x;
+    const dy = state.left.y + state.left.height / 2 - (state.ball.y + state.ball.height / 2);
+    const distance = Math.hypot(dx, dy);
+    return { vx: dx / distance * BALL_SPEED, vy: dy / distance * BALL_SPEED };
+  }
+
+  function restart() {
+    Object.assign(state.left, createPaddle(18));
+    Object.assign(state.right, createPaddle(WIDTH - 62));
+    state.scores.left = state.scores.right = 0;
+    state.obstacle.active = hasBlock;
+    state.obstacle.hits = 3;
+    state.winner = null;
+    state.notice = '';
+    state.noticeRemaining = 0;
+    state.leftReturns = 0;
+    state.phase = 'ready';
+    serve();
+  }
+
+  function action(name, side = 'left') {
+    if (side !== 'left' && side !== 'right') return;
     if (name === 'start' && state.phase === 'intro') state.phase = 'ready';
     else if (name === 'start' && state.phase === 'ready') { state.phase = 'playing'; serve(); }
     else if (name === 'pause' && state.phase === 'playing') state.phase = 'paused';
     else if (name === 'resume' && state.phase === 'paused') state.phase = 'playing';
-    else if (name === 'restart') {
-      Object.assign(state.left, paddle(18));
-      Object.assign(state.right, paddle(WIDTH - 62));
-      state.scores.left = state.scores.right = 0;
-      state.obstacle.active = true;
-      state.obstacle.hits = 3;
-      state.winner = null;
-      state.leftReturns = 0;
-      state.phase = 'ready';
-      serve();
-    }
+    else if (name === 'restart') restart();
+    else powers.activate(name, side);
   }
 
   function point(side) {
@@ -79,10 +108,17 @@ export function createMatch({ targetScore = 2, random = Math.random, practice = 
     } else serve();
   }
 
-  function movePaddle(p, intent, speed, dt) {
-    p.boostRemaining = Math.max(0, p.boostRemaining - dt);
-    p.height = BASE_HEIGHT * (p.boostRemaining > 0 ? 1.5 : 1);
-    p.y = clamp(p.y + clamp(intent, -1, 1) * speed * dt, 0, HEIGHT - p.height);
+  function movePaddle(side, controller, dt) {
+    const p = state[side];
+    const bot = bots[side];
+    const intent = controller ? controller(state) : bot.intent(state, side, dt);
+    const speed = controller ? PLAYER_SPEED : bot.speed;
+    if (p.boostRemaining > 0) {
+      p.boostRemaining = Math.max(0, p.boostRemaining - dt);
+      if (!p.boostRemaining) resizePaddle(p, BASE_HEIGHT);
+    }
+    const distance = powers.travel(p, clamp(intent, -1, 1) * speed, dt);
+    p.y = clamp(p.y + distance, 0, HEIGHT - p.height);
   }
 
   function paddleBounce(p, side, previous) {
@@ -98,8 +134,9 @@ export function createMatch({ targetScore = 2, random = Math.random, practice = 
     if (!incoming || !(circleContact(b, p) || flatFaceCrossing)) return;
     b.x = side === 'left' ? p.x + p.width : p.x - b.width;
     const offset = clamp((b.y + b.height / 2 - p.y - p.height / 2) / (p.height / 2), -1, 1);
-    const angle = offset * Math.PI * 0.36;
-    const speed = Math.hypot(b.vx, b.vy) + (contacts.has(side) ? 0 : COLLISION_SPEED_INCREMENT);
+    const incomingSpeed = Math.hypot(b.vx, b.vy);
+    const bounceSpeed = incomingSpeed + (contacts.has(side) ? 0 : COLLISION_SPEED_INCREMENT);
+    const { angle, speed } = powers.returnShot(side, offset * Math.PI * 0.36, bounceSpeed);
     if (side === 'left' && !contacts.has(side)) state.leftReturns++;
     b.vx = Math.cos(angle) * speed * (side === 'left' ? 1 : -1);
     b.vy = Math.sin(angle) * speed;
@@ -154,26 +191,38 @@ export function createMatch({ targetScore = 2, random = Math.random, practice = 
     if (face === 'right') { b.x = o.x + o.width; b.vx = Math.abs(b.vx); }
     increaseBallSpeed();
     o.hits--;
-    if (o.hits === 0) {
-      o.active = false;
-      if (state.lastPaddle) {
-        const p = state[state.lastPaddle];
-        p.boostRemaining = 15;
-        p.height = BASE_HEIGHT * 1.5;
-        p.y = clamp(p.y, 0, HEIGHT - p.height);
-      }
-    }
+    if (o.hits) return;
+    o.active = false;
+    if (!state.lastPaddle) return;
+    const paddle = state[state.lastPaddle];
+    paddle.boostRemaining = 15;
+    resizePaddle(paddle, BASE_HEIGHT * 1.5);
+    powers.announce('Paddle +50%');
   }
 
-  function tick(dt, controllers) {
+  function resolveDinger() {
+    const { ball, dingerSide } = state;
+    const defender = dingerSide === 'left' ? 'right' : 'left';
+    const foul = ball.y <= 0 || ball.y + ball.height >= HEIGHT;
+    const passed = ball.x + ball.width < 0 || ball.x > WIDTH;
+    if (!foul && !passed && !circleContact(ball, state[defender])) return;
+    state.dingerSide = null;
+    powers.announce(foul ? 'Foul!' : 'Home run!');
+    point(foul ? defender : dingerSide);
+  }
+
+  const stationary = () => 0;
+  function tick(dt, { left = stationary, right = null }) {
     if (state.phase !== 'playing') return;
-    movePaddle(state.left, controllers.left?.(state) ?? 0, 50, dt);
-    movePaddle(state.right, controllers.right?.(state) ?? botIntent(state), 185, dt);
+    powers.step(dt);
+    movePaddle('left', left, dt);
+    movePaddle('right', right, dt);
     if (state.serveRemaining > 0) {
       state.serveRemaining = Math.max(0, state.serveRemaining - dt);
       if (state.serveRemaining === 0) {
         Object.assign(state.ball, state.serveVelocity);
         state.serveVelocity = null;
+        powers.launchDecoys();
       }
       return;
     }
@@ -181,6 +230,10 @@ export function createMatch({ targetScore = 2, random = Math.random, practice = 
     releaseSeparatedContacts();
     b.x += b.vx * dt;
     b.y += b.vy * dt;
+    if (state.dingerSide) {
+      resolveDinger();
+      return;
+    }
     if (b.y <= 0) wallBounce('top');
     if (b.y + b.height >= HEIGHT) wallBounce('bottom');
     paddleBounce(state.left, 'left', previous);

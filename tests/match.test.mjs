@@ -60,7 +60,8 @@ test('movement covers equal distances at 30, 60 and 144 Hz and clamps at walls',
     return [m.state.left.y, m.state.ball.x];
   });
   for (const p of positions) {
-    assert.ok(Math.abs(p[0] - 248) < 0.00001); assert.ok(Math.abs(p[1] - 320) < 0.00001);
+    assert.ok(Math.abs(p[0] - (273 - 370 * 0.5)) < 0.00001);
+    assert.ok(Math.abs(p[1] - 320) < 0.00001);
   }
   const m = playing(); m.state.left.y = 10; advance(m, 2, 60, { left: () => -1, right: () => 1 });
   assert.equal(m.state.left.y, 0); assert.equal(m.state.right.y + m.state.right.height, HEIGHT);
