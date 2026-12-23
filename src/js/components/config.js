@@ -1,10 +1,9 @@
 export let canvas = document.querySelector('.canvas')
 export let c = canvas.getContext('2d')
 
-const canvasSize = 650
-
-canvas.width = canvasSize
-canvas.height = canvasSize
+// Logical coordinates stay fixed; CSS scales the court to the viewport.
+canvas.width = 650
+canvas.height = 650
 
 
 

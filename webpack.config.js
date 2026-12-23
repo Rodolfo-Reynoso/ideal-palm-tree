@@ -28,7 +28,7 @@ module.exports = {
     },
     plugins: [
         new HTMLWebpackPlugin({
-            title: 'jOHn pONg',
+            title: 'John Pong',
             template: 'src/template.html'
         })
     ],

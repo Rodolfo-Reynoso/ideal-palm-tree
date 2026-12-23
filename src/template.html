@@ -1,20 +1,34 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= htmlWebpackPlugin.options.title %></title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title><%= htmlWebpackPlugin.options.title %></title>
 </head>
 <body>
-
-
-
-
-    <canvas class="canvas">
-
-
-    </canvas>
-
-
+  <main class="game">
+    <header><span class="eyebrow">John Pong</span><p id="mode-hint">Chapter 01 - experimental dialogue</p><p id="ball-speed" class="speed-debug" title="Logical canvas pixels per second; independent of display size.">Ball speed: 0.0 px/s</p></header>
+    <div class="court">
+      <canvas class="canvas" width="650" height="650" aria-label="Pong court: J versus N">Your browser needs Canvas support to display this game.</canvas>
+      <span id="speech-tail" class="speech-tail" aria-hidden="true" hidden></span>
+      <section id="speech-bubble" class="speech-bubble" role="dialog" aria-labelledby="speaker" aria-describedby="dialogue-line" hidden>
+        <span class="eyebrow">Experimental dialogue</span>
+        <h2 id="speaker"></h2><p id="dialogue-line"></p>
+        <div class="speech-actions"><button id="advance" type="button">Continue</button><span id="line-progress"></span></div>
+        <small>Click the bubble, or press Enter / Space.</small>
+      </section>
+      <section class="panel" aria-labelledby="scene-title" hidden>
+        <div class="panel-card"><span class="eyebrow">Chapter 01 - experiment</span>
+          <h1 id="scene-title"></h1><p id="scene-copy"></p><button id="primary" type="button">Start practice</button>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <p>W / S or &uarr; / &darr; to move. P / Esc pauses.</p>
+      <div class="actions"><button id="pause" type="button" disabled>Pause</button><button id="restart" type="button">Replay intro</button><button id="skip" type="button">Skip to match</button><button id="freeplay" type="button">Free play</button><button id="back-story" type="button" hidden>Story intro</button></div>
+    </footer>
+    <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+  </main>
 </body>
 </html>
