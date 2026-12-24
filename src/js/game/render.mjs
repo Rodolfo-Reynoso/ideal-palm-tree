@@ -1,4 +1,8 @@
 import { WIDTH, HEIGHT } from './match.mjs';
+import { placeLetter, placeArcadeJ, placeBossLetters } from './letter-shapes.mjs';
+import { paintLetter, paintImpact, coral, mint, gold } from './letter-art.mjs';
+
+const court = { width: WIDTH, height: HEIGHT };
 
 const paper = '#fff7e1';
 const orange = '#ff654a';
@@ -38,6 +42,24 @@ function paintCourt(c, level) {
 }
 
 function drawPaddle(c, paddle, letter, ink) {
+  if (paddle.glyph) return drawLetterPaddle(c, paddle, ink === orange ? coral : mint);
+  drawClassicPaddle(c, paddle, letter, ink);
+}
+
+function drawLetterPaddle(c, paddle, colors) {
+  const glowing = paddle.swingRemaining || paddle.dashRemaining;
+  const powered = glowing || paddle.boostRemaining || paddle.abilityArmed || paddle.abilityRemaining;
+  const shape = placeLetter(paddle, court);
+  paintLetter(c, shape, powered ? gold : colors, glowing);
+  if (paddle.recoveryRemaining) {
+    const span = 42 * paddle.recoveryRemaining;
+    const y = shape.y + shape.bottom + shape.radius + 7;
+    c.fillStyle = paper;
+    c.fillRect(shape.x - span / 2, y > HEIGHT - 5 ? shape.y + shape.top - 20 : y, span, 4);
+  }
+}
+
+function drawClassicPaddle(c, paddle, letter, ink) {
   const midX = paddle.x + paddle.width / 2;
   const midY = paddle.y + paddle.height / 2;
   const powered = paddle.swingRemaining || paddle.dashRemaining || paddle.boostRemaining || paddle.abilityArmed || paddle.abilityRemaining;
@@ -112,17 +134,15 @@ function drawPackages(c, bricks) {
 }
 
 function drawBoss(c, boss) {
-  const friendly = !boss.hp;
-  const ink = friendly ? sky : boss.flash > 0 ? paper : '#d0a3ff';
-  box(c, boss, ink, 20);
-  const center = boss.x + boss.width / 2;
-  label(c, friendly ? 'OH' : 'OH⁻', center, boss.y + 39, 62, dark);
-  for (let i = 0; i < boss.hp; i++) {
-    c.fillStyle = dark;
-    c.fillRect(center - 44 + 32 * i, boss.y + 68, 24, 6);
+  const charged = { face: '#d0a3ff', edge: '#9362d0' };
+  const flash = { face: paper, edge: '#edc8ff' };
+  const colors = boss.hp === 0 ? mint : boss.flash > 0 ? flash : charged;
+  for (const { shape } of placeBossLetters(boss)) paintLetter(c, shape, colors, boss.flash > 0);
+  if (boss.hp) {
+    const x = boss.x + boss.width / 2 + 71;
+    c.fillStyle = yellow;
+    for (let i = 0; i < boss.hp; i++) c.fillRect(x + i * 12, boss.y + 7, 10, 9);
   }
-  label(c, friendly ? '◡' : '×', center - 79, boss.y + 42, 36, dark);
-  label(c, friendly ? '◡' : '×', center + 79, boss.y + 42, 36, dark);
 }
 
 function drawArcade(c, state) {
@@ -131,10 +151,7 @@ function drawArcade(c, state) {
   label(c, 'LIVES   ' + state.lives + ' / ' + state.maxLives, 516, 51, 33, paper);
   if (state.boss) drawBoss(c, state.boss);
   else drawPackages(c, state.bricks);
-  box(c, state.paddle, orange, 10);
-  const middle = state.paddle.x + state.paddle.width / 2;
-  c.fillStyle = paper;
-  c.fillRect(middle - 21, state.paddle.y + 9, 42, 6);
+  paintLetter(c, placeArcadeJ(state.paddle), coral);
 }
 
 function drawMotion(c, ball, smash) {
@@ -207,6 +224,7 @@ export function render(c, state, level, options = {}) {
   else drawRally(c, state, level, { showOpponent, showScores, showObstacle, players: options.players, side: options.side });
   if (showBall) {
     for (const fake of state.decoys || []) drawBall(c, fake, true);
+    if (state.impact) paintImpact(c, state, options.motion);
     if (options.motion) drawMotion(c, state.ball, state.dingerSide);
     drawBall(c, state.ball, false, state.dingerSide);
     drawServe(c, state);

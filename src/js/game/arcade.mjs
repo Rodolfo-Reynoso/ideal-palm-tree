@@ -1,8 +1,11 @@
 import { WIDTH, HEIGHT } from './match.mjs';
+import { ballContact, placeArcadeJ, placeBossLetters } from './letter-shapes.mjs';
 
 const CEILING = 106;
 const PADDLE_SPEED = 455;
 const BALL_SIZE = 24;
+const SCOOP_DURATION = 0.4;
+const SCOOP_TURN = 0.9;
 const SETTINGS = {
   easy:   { lives: 4, width: 178, speed: 295, bossSpeed: 70, assist: 0.44 },
   normal: { lives: 3, width: 148, speed: 345, bossSpeed: 95, assist: 0.33 },
@@ -49,7 +52,9 @@ export function createArcade({ kind, difficulty = 'normal', random = Math.random
 }
 
 function createCourt(kind, settings) {
-  const paddle = { x: (WIDTH - settings.width) / 2, y: 594, width: settings.width, height: 24 };
+  const width = settings.width;
+  const height = width * 0.55;
+  const paddle = { x: (WIDTH - width) / 2, y: HEIGHT - height - 12, width, height };
   const boss = kind === 'boss' ? {
     x: 215, y: CEILING + 8, width: 220, height: 86,
     hp: 3, maxHp: 3, flash: 0, vx: settings.bossSpeed,
@@ -64,6 +69,7 @@ function createCourt(kind, settings) {
     kind, phase: 'intro', winner: null, elapsed: 0, leftReturns: 0,
     lives: settings.lives, maxLives: settings.lives, remaining: total, total,
     paddle, ball, boss, bricks, serveRemaining: 0, serveVelocity: null,
+    impact: null, scoopRemaining: 0,
   };
 }
 
@@ -79,6 +85,8 @@ function createPackages() {
 
 function prepareServe(state, settings, random) {
   const { paddle, boss, ball } = state;
+  state.impact = null;
+  state.scoopRemaining = 0;
   paddle.x = (WIDTH - paddle.width) / 2;
   ball.x = (WIDTH - BALL_SIZE) / 2;
   ball.y = boss ? boss.y + boss.height : paddle.y - BALL_SIZE;
@@ -100,6 +108,10 @@ function prepareServe(state, settings, random) {
 function advanceCourt(state, settings, intent, dt) {
   const { paddle, ball, boss } = state;
   state.elapsed += dt;
+  if (state.impact) {
+    state.impact.remaining -= dt;
+    if (state.impact.remaining <= 0) state.impact = null;
+  }
   const movement = Math.max(-1, Math.min(1, intent)) * PADDLE_SPEED * dt;
   paddle.x = Math.max(0, Math.min(WIDTH - paddle.width, paddle.x + movement));
 
@@ -114,12 +126,11 @@ function advanceCourt(state, settings, intent, dt) {
     return;
   }
   if (boss) moveBoss(boss, dt);
+  curlScoop(state, dt);
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
-  bounceOffWalls(ball);
-  if (ball.vy > 0 && ball.y + BALL_SIZE / 2 <= paddle.y && touches(ball, paddle)) {
-    returnShot(state, settings);
-  }
+  bounceOffWalls(state);
+  catchWithJ(state, settings);
   if (boss) strikeBoss(state, settings);
   else breakPackage(state);
 }
@@ -134,27 +145,58 @@ function touches(ball, target) {
   return dx * dx + dy * dy <= (BALL_SIZE / 2) ** 2;
 }
 
-function bounceOffWalls(ball) {
+function bounceOffWalls(state) {
+  const { ball } = state;
   if (ball.x < 0 || ball.x + BALL_SIZE > WIDTH) {
+    state.scoopRemaining = 0;
     ball.x = Math.max(0, Math.min(ball.x, WIDTH - BALL_SIZE));
     ball.vx *= -1;
   }
   if (ball.y < CEILING) {
+    state.scoopRemaining = 0;
     ball.y = CEILING;
     ball.vy = Math.abs(ball.vy);
   }
 }
 
-function returnShot(state, settings) {
+function catchWithJ(state, settings) {
   const { ball, paddle } = state;
-  ball.y = paddle.y - BALL_SIZE;
+  if (ball.vy <= 0 || ball.y + BALL_SIZE < paddle.y) return;
+  const hit = ballContact(placeArcadeJ(paddle), ball);
+  // The inner tip points upward too. Sliding that tip under a miss would
+  // send the ball back through the stem, so only the leading half can catch.
+  if (!hit || hit.ny >= 0 || hit.y > paddle.y + paddle.height / 2) return;
+  ball.x = Math.max(0, Math.min(WIDTH - BALL_SIZE, ball.x + hit.nx * hit.depth));
+  ball.y += hit.ny * hit.depth;
   state.leftReturns++;
-  const offset = (centerX(ball) - centerX(paddle)) / (paddle.width / 2);
   const speed = Math.hypot(ball.vx, ball.vy);
+  const { angle, label } = chooseReturn(state, settings, hit, speed);
+  state.impact = { x: hit.x, y: hit.y, remaining: 0.24, label };
+  ball.vx = Math.sin(angle) * speed;
+  ball.vy = -Math.cos(angle) * speed;
+}
+
+function chooseReturn(state, settings, hit, speed) {
+  const { paddle } = state;
+  const offset = (hit.x - centerX(paddle)) / (paddle.width / 2);
+  if (offset > 0 && hit.nx > 0.04) {
+    state.scoopRemaining = SCOOP_DURATION;
+    return { angle: hit.nx * 0.24, label: 'J · Scoop' };
+  }
   // A centered catch aims for a live target, so the final package needn't take dozens of rallies.
-  const angle = Math.abs(offset) <= settings.assist
-    ? aimAtTarget(state, speed)
-    : Math.max(-1, Math.min(1, offset)) * Math.PI / 3;
+  if (Math.abs(offset) <= settings.assist) {
+    return { angle: aimAtTarget(state, speed), label: 'J · Aim' };
+  }
+  return { angle: offset * Math.PI / 3, label: 'J · Bank' };
+}
+
+function curlScoop(state, dt) {
+  if (!state.scoopRemaining) return;
+  const { ball } = state;
+  const elapsed = Math.min(dt, state.scoopRemaining);
+  state.scoopRemaining -= elapsed;
+  const speed = Math.hypot(ball.vx, ball.vy);
+  const angle = Math.atan2(ball.vx, -ball.vy) - SCOOP_TURN * elapsed / SCOOP_DURATION;
   ball.vx = Math.sin(angle) * speed;
   ball.vy = -Math.cos(angle) * speed;
 }
@@ -174,6 +216,7 @@ function breakPackage(state) {
   const { ball, bricks } = state;
   const brick = bricks.find(box => box.active && touches(ball, box));
   if (!brick) return;
+  state.scoopRemaining = 0;
   brick.active = false;
   state.remaining--;
   if (state.remaining === 0) return endRound(state, 'left');
@@ -202,19 +245,35 @@ function moveBoss(boss, dt) {
 }
 
 function strikeBoss(state, settings) {
-  const { boss, ball, paddle } = state;
-  if (ball.vy >= 0 || !touches(ball, boss)) return;
+  const { boss, ball } = state;
+  if (ball.vy >= 0 || ball.y > boss.y + boss.height) return;
+  for (const { letter, shape } of placeBossLetters(boss)) {
+    const hit = ballContact(shape, ball);
+    if (hit) return resolveBossHit(state, settings, letter, hit);
+  }
+}
+
+function resolveBossHit(state, settings, letter, hit) {
+  const { boss, ball } = state;
+  state.scoopRemaining = 0;
+  state.impact = { x: hit.x, y: hit.y, remaining: 0.24, label: letter === 'O' ? 'O · Wide' : 'H · Drop' };
   boss.hp--;
   boss.flash = 0.24;
   state.remaining = boss.hp;
   if (boss.hp === 0) return endRound(state, 'left');
 
-  // Each charge lost sends a faster shot toward the player's unguarded side.
   boss.vx *= -1.2;
-  ball.y = boss.y + boss.height;
+  ball.x += hit.nx * hit.depth;
+  ball.y += hit.ny * hit.depth;
+  const speed = settings.speed + (boss.maxHp - boss.hp) * 30;
+  if (letter === 'H') {
+    ball.vx = 0;
+    ball.vy = speed;
+    return;
+  }
+  const { paddle } = state;
   const targetX = centerX(paddle) < WIDTH / 2 ? WIDTH * 0.75 : WIDTH * 0.25;
   const angle = Math.atan2(targetX - centerX(ball), paddle.y - BALL_SIZE - ball.y);
-  const speed = settings.speed + (boss.maxHp - boss.hp) * 30;
   ball.vx = Math.sin(angle) * speed;
   ball.vy = Math.cos(angle) * speed;
 }

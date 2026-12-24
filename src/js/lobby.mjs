@@ -1,4 +1,6 @@
 import { get, openModal, setText } from './interface.mjs';
+import { bounceHint } from './game/letter-rebounds.mjs';
+import { drawReturnPreview } from './game/return-preview.mjs';
 import { abilities } from './game/letters.mjs';
 import { alphabet, initials, isNickname } from './game/roster.mjs';
 import { normalizeCode, readPlayer, rememberPlayer } from './player.mjs';
@@ -25,6 +27,10 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     const reset = get('from-name');
     reset.disabled = auto && choices.length < 2;
     reset.textContent = choices.length > 1 ? 'Initials ' + choices.join(' / ') : choices.length ? 'Use ' + choices[0] : 'Auto';
+    if (practice) {
+      setText('bounce-hint', bounceHint(letter));
+      drawReturnPreview(get('bounce-preview'), letter);
+    }
     setText('picked', letter || '?');
     setText('power-title', letter ? abilities[letter].name : 'Guest');
     setText('power-description', letter ? abilities[letter].description : 'Get J on the left or N on the right, or choose any letter above.');
@@ -46,6 +52,9 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
   };
 
   function setMode(isInvite) {
+    get('bounce-guide').hidden = !practice;
+    get('picked').hidden = !!practice;
+    get('from-name').hidden = !!practice;
     get('nickname').hidden = !!practice;
     get('profile').querySelector('label[for=nickname]').hidden = !!practice;
     get('code-entry').hidden = !isInvite;
@@ -54,7 +63,7 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     get('entry-error').hidden = true;
     setText('modal-title', practice ? 'Letter practice' : isInvite ? 'Join a friend' : 'Pick your player');
     setText('play-now', practice ? 'Play against bot' : isInvite ? 'Join private room' : 'Join court · Quick Play');
-    setText('privacy', practice ? 'One power per rally. Press E or tap Power after the serve.' :
+    setText('privacy', practice ? 'The bounce is automatic. Add your power with E or tap Power once per rally.' :
       isInvite ? 'Only people with the code can join. Private results stay off the public leaderboard.' :
       'Quick Play shows your nickname to rivals and on the public leaderboard. Use an alias. Stats stay with this browser.');
     if (isInvite && !get('invite-code').value) get('invite-code').focus();

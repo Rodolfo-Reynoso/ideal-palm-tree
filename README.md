@@ -9,13 +9,15 @@ A letter called J is missing the rest of a name. Play six chapters, try a rule i
 | Chapter | Goal |
 | --- | --- |
 | J vs N | Move once and return a practice ball. Beat N to two points. Three hits break the gold block and give the last returning paddle 50% more height for 15 seconds. |
-| JoB | Break all eight parcels before losing your last ball. |
+| JoB | Turn J sideways and clear all eight parcels before losing your last ball. |
 | JoY | Beat Y to two. Swing just before a return for a smash. Hit the opponent or pass them to score. Hit the top or bottom first and they score. |
-| OH⁻ | Hit the moving boss three times to take away its minus sign. |
+| OH⁻ | Hit O or H three times to erase the minus sign. O shoots wide and H drops the ball straight down. |
 | JoN | Beat N to two by following the solid ball. Hollow copies never score. |
 | JohN | Win three points with growth, spin, giant ball, decoys and swings in the same match. |
 
-Move with W/S or the up/down arrows. Double-tap a direction or hold it and press Shift to dash. The burst costs one second of half-speed recovery. Space swings on the courts that allow it. In JoB and OH⁻ use A/D or left/right. A central hit aims at a target and an edge hit steers. Dragging on the court or using the touch controls also works.
+In Story mode and Free Play → Letter practice, the ball has to touch a stroke of the letter. J’s hook scoops the ball upward, the upright drives it across and the cap chops it down. N crosses lanes. Y’s fork hits high and the stem hits low. Look for the name of the return at contact. Letter practice previews three shots per letter and lets you try all 27 automatic returns with or without an extra power. The other Free Play rules and online courts keep their standard paddles.
+
+Move with W/S or the up/down arrows. Double-tap a direction or hold it and press Shift to dash. The burst costs one second of half-speed recovery. Space swings on the courts that allow it. In JoB and OH⁻ use A/D or left/right. The middle of the sideways J aims at a target, the cap banks left and the right hook curls the ball back. Dragging on the court or using the touch controls also works.
 
 Press Enter to advance dialogue and P or Escape to pause a solo match. Losing lets you retry the chapter. Wins unlock the next chapter. Use Chapters to replay earlier ones. Free Play offers seven rules and Letter practice. It leaves story progress alone. Add `?debug` to see measured ball velocity.
 
@@ -45,6 +47,7 @@ Open http://127.0.0.1:8080. Start builds the production client and serves both s
 
 - Chapter definitions and Free Play rules live in `src/js/game/story.mjs`. The campaign in `intro.mjs` chooses a court, pauses for dialogue and handles retries and clears.
 - `match.mjs` controls the rally. `powers.mjs` manages timed abilities and `opponent.mjs` samples the ball at difficulty-dependent intervals. `arcade.mjs` drives the parcel and boss encounters.
+- `alphabet-strokes.mjs` defines each letter once. `letter-shapes.mjs` positions its strokes and tests the ball against them. `letter-art.mjs` draws those strokes. Tune passive shots and hints in `letter-rebounds.mjs`. The picker previews them by running the match simulation.
 - `render.mjs` draws the game. `interface.mjs` supplies the menu and scene content. `index.js` connects browser controls, sound, progress and network sessions.
 - `letters.mjs` defines the picker descriptions and implements the letter abilities. `roster.mjs` shares nickname and initial rules with the server. `lobby.mjs` handles entry and standings. `court-display.mjs` presents invites, powers and challengers.
 - `server/courts.mjs` pairs players, runs the simulation and starts automatic rematches after three seconds. The server streams updates and releases seats after two minutes without control changes. `server/records.mjs` writes both sides of each completed human match together in SQLite.

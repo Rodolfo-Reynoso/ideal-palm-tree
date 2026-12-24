@@ -37,6 +37,7 @@ export function showHelp() {
   const content = openModal('Field guide', 'How to play');
   const sections = [
     ['Pong', 'Move with W / S or ↑ / ↓. Aim a return with the edge of the paddle. Double-tap a direction or hold it and press Shift to dash. You move at half speed for a second afterward.'],
+    ['Letter paddles', 'In Story and Letter practice, only the strokes hit the ball. J’s hook curls it up, the middle drives it straight and the cap chops down. N crosses lanes. Y’s fork hits high and its stem hits low. These returns happen automatically.'],
     ['Special moves', 'Break the gold block for a 15-second growth boost. In Dingers and All powers, press Space just before contact. Aim straight to avoid a foul. Only solid balls score.'],
     ['Letter powers', 'Pick an initial in Play online or Free play → Letter practice. Press E or tap Power once per rally after the serve. The gold block is a separate boost.'],
     ['Online play', 'Join a public court or create a private one. Share the code or copy the link while you’re on court. Both players need to move in a match for the result to count.'],
@@ -125,7 +126,7 @@ export function sceneContent(flow, act, home) {
       label: 'Resume', action: () => act('pause'), extra: 'Restart', alternate: () => act('restart') };
   }
   if (stage === 'practice-ready') {
-    return { tag: 'Warm-up', title: 'Return one ball', copy: 'Move J up or down, then return the ball. Misses are free.',
+    return { tag: 'Warm-up', title: 'Return one ball', copy: 'Move J up or down. The ball has to touch the letter. Try a straight hit with the stem or scoop it up with the hook. Misses are free.',
       label: 'Start practice', action: () => act('start') };
   }
   if (stage.endsWith('-ready')) {
@@ -142,8 +143,8 @@ export function sceneContent(flow, act, home) {
       label: 'Main menu', action: home, extra: 'Replay story', alternate: () => act('replay') };
   }
   if (stage === 'retry') {
-    return { tag: level.title, title: 'Try again', copy: level.kind ? 'Catch the ball in the center of your paddle to aim at a target.' :
-      'Aim with the edge of your paddle to send the ball past ' + level.opponentInitial + '.',
+    return { tag: level.title, title: 'Try again', copy: level.kind ? 'Catch the ball in the middle of J to aim, or use its hook for a scoop.' :
+      'Try J’s hook for an upward scoop or the cap for a chop past ' + level.opponentInitial + '.',
       label: 'Retry level', action: () => act('skip'), extra: 'Main menu', alternate: home };
   }
   if (stage === 'freeplay-end') {
@@ -159,7 +160,7 @@ export function updateSidebar(level, mode, chapter, practice) {
   setText('chapter-number', practice ? 'Warm-up' : heading);
   setText('chapter-title', level.title);
   setText('subtitle', mode === 'freeplay' ? 'First to ' + level.targetScore : level.subtitle);
-  setText('objective', practice ? 'Move J and return the ball once.' : level.objective);
+  setText('objective', practice ? 'Move J. Aim with the stem, or catch the ball on the hook to scoop it up.' : level.objective);
   setText('bindings', arcade ? '← →   /   A D     Move' : '↑ ↓   /   W S     Move' +
     (practice ? '' : '\nDouble-tap    Dash') + (swing ? '\nSpace    Swing' : ''));
   get('swing').hidden = !swing;

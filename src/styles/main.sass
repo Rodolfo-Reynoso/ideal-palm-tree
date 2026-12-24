@@ -566,8 +566,14 @@ h2
       font-size: 13px
       min-height: 26px
   .panel.dialogue .card
-    width: 76%
+    width: 67%
     overflow: visible
+    &:before
+      width: 14px
+      height: 14px
+      left: -10px
+  .panel.dialogue[data-side="right"] .card:before
+    right: -10px
   .panel.dialogue .card p
     max-height: 21svh
     overflow-y: auto

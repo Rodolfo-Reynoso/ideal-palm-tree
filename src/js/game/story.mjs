@@ -6,7 +6,7 @@ export const chapters = [
   {
     id: 'j', title: 'J vs N', subtitle: 'Half a name', arena: 'The first serve',
     opponentInitial: 'N', power: 'grow', targetScore: 2, playerInitial: 'J',
-    objective: 'First to two. Break the gold block with three hits to grow the last paddle that returned the ball.',
+    objective: 'First to two. Scoop with J’s hook or chop down with the cap. N sends high hits low and low hits high. Break the gold block to grow.',
     opening: [
       j('Everyone calls me J. It always feels like they stopped halfway.'),
       n('Are you going to stand there, or return that?'),
@@ -29,7 +29,7 @@ export const chapters = [
   {
     id: 'job', title: 'JoB', subtitle: 'The night shift', arena: 'Dispatch',
     kind: 'job', opponentInitial: 'B',
-    objective: 'Clear all eight parcels. Catch the ball in the center to aim at a parcel, or use the edges to steer.',
+    objective: 'Clear eight parcels. Slide J sideways. Aim with the long stroke, bank left with the cap or curl the ball with the hook.',
     opening: [
       say('B', 'Welcome to dispatch. Name for the badge?'),
       j('J. Can you leave some room on the right?'),
@@ -45,7 +45,7 @@ export const chapters = [
   {
     id: 'joy', title: 'JoY', subtitle: 'Swing for the fences', arena: 'Dingers only',
     opponentInitial: 'Y', power: 'dinger', targetScore: 2,
-    objective: 'First to two. Swing just before a return to smash through Y. Aim with the center of your paddle. Hitting a wall on a smash gives Y the point.',
+    objective: 'First to two. Y’s fork hits high and the stem hits low. Swing just before a hit on J’s stem to smash. A wall on a smash gives Y the point.',
     opening: [
       say('Y', 'You clocked out and came here to hit more things?'),
       j('This time nobody’s paying me.'),
@@ -57,7 +57,7 @@ export const chapters = [
   {
     id: 'oh', title: 'OH⁻', subtitle: 'A little less negative', arena: 'The undercourt',
     kind: 'boss', opponentInitial: 'OH⁻',
-    objective: 'Hit the boss three times to erase the minus sign. Center catches aim at the boss. Watch for faster returns.',
+    objective: 'Hit OH⁻ three times to erase the minus sign. O shoots wide. H drops straight down. Catch with the middle of J to aim.',
     opening: [
       say('OH⁻', 'You’ll never finish that name. Too many letters missing.'),
       j('That’s a lot of negativity for one little line.'),
@@ -69,7 +69,7 @@ export const chapters = [
   {
     id: 'jon', title: 'JoN', subtitle: 'Seeing double', arena: 'Mirror court',
     opponentInitial: 'N', power: 'decoy', targetScore: 2,
-    objective: 'First to two. Track the solid ball. Hollow copies pass straight through your paddle.',
+    objective: 'First to two. Follow the solid ball. Hollow copies pass through J. Remember that N crosses high shots low and low shots high.',
     opening: [
       j('J, O, N. JoN. Sounds right. Looks a little cramped.'),
       n('You’re trying on my letter now?'),
@@ -103,12 +103,12 @@ export const dialogue = {
 };
 
 export const freePlayRules = {
-  grow: ['Power block', level.objective],
+  grow: ['Power block', 'First to two. Three hits break the gold block and grow the last paddle to return the ball.'],
   none: ['Classic', 'First to two. Just the paddles and the ball.'],
   giant: ['Giant ball', 'Play with a double-size ball for 30 seconds each rally. First to two.'],
   spin: ['Spin cycle', 'For 12 seconds each rally, the rotating letters change your return angle. First to two.'],
-  dinger: ['Dingers only', chapters[2].objective],
-  decoy: ['Fake balls', chapters[4].objective],
+  dinger: ['Dingers only', 'First to two. Swing just before contact to smash through Y. Hitting a wall on a smash gives Y the point.'],
+  decoy: ['Fake balls', 'First to two. Track the solid ball. Hollow copies pass straight through your paddle.'],
   mix: ['All powers', chapters[5].objective],
 };
 

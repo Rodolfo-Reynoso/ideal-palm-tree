@@ -1,5 +1,7 @@
 import { createRallyPowers } from './powers.mjs';
 import { createLetterPowers } from './letters.mjs';
+import { placeLetter, ballContact, letterWidth, letterHeight } from './letter-shapes.mjs';
+import { chooseLetterShot, startBend, bendShot } from './letter-rebounds.mjs';
 import { createOpponent } from './opponent.mjs';
 export { botIntent } from './opponent.mjs';
 
@@ -11,8 +13,13 @@ const BASE_HEIGHT = 104;
 const PLAYER_SPEED = 370;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-function createPaddle(x) {
-  return { x, y: (HEIGHT - BASE_HEIGHT) / 2, width: 44, height: BASE_HEIGHT, boostRemaining: 0 };
+function createPaddle(side, glyph) {
+  const width = glyph ? letterWidth : 44;
+  const height = glyph ? letterHeight : BASE_HEIGHT;
+  const x = side === 'left' ? 18 : WIDTH - width - 18;
+  const paddle = { x, y: (HEIGHT - height) / 2, width, height, boostRemaining: 0 };
+  if (glyph) paddle.glyph = glyph;
+  return paddle;
 }
 
 function resizePaddle(paddle, height) {
@@ -30,11 +37,13 @@ function circleContact(ball, rect, touching = false) {
 
 export function createMatch({
   targetScore = 2, random = Math.random, practice = false, power = 'grow', difficulty = 'normal', letters = null,
+  paddleLetters = {},
 } = {}) {
   const contacts = new Set();
   const bots = { left: createOpponent(difficulty), right: createOpponent(difficulty) };
   const hasBlock = !practice && (power === 'grow' || power === 'mix');
-  const state = { phase: 'intro', left: createPaddle(18), right: createPaddle(WIDTH - 62),
+  const state = { phase: 'intro',
+    left: createPaddle('left', paddleLetters.left), right: createPaddle('right', paddleLetters.right),
     ball: { x: 313, y: 313, width: 24, height: 24, vx: 0, vy: 0 },
     obstacle: { x: 280, y: 170, width: 90, height: 28, hits: 3, active: hasBlock },
     power: practice ? 'none' : power, difficulty, notice: '', noticeRemaining: 0,
@@ -42,12 +51,15 @@ export function createMatch({
     serveRemaining: 0, serveVelocity: null, lastPaddle: null, obstacleContact: false };
 
   const court = { width: WIDTH, height: HEIGHT };
+  let bend = null;
   const powers = createRallyPowers(state, court);
   const initials = letters && !practice ? createLetterPowers(state, letters, court, powers) : null;
   powers.prepareServe();
 
   function serve() {
     contacts.clear();
+    bend = null;
+    if (state.left.glyph) state.impact = null;
     bots.left.reset();
     bots.right.reset();
     initials?.reset();
@@ -78,8 +90,8 @@ export function createMatch({
   }
 
   function restart() {
-    Object.assign(state.left, createPaddle(18));
-    Object.assign(state.right, createPaddle(WIDTH - 62));
+    Object.assign(state.left, createPaddle('left', paddleLetters.left));
+    Object.assign(state.right, createPaddle('right', paddleLetters.right));
     state.scores.left = state.scores.right = 0;
     state.obstacle.active = hasBlock;
     state.obstacle.hits = 3;
@@ -131,7 +143,7 @@ export function createMatch({
 
   function sizePaddle(side) {
     const paddle = state[side];
-    const base = BASE_HEIGHT * (paddle.boostRemaining > 0 ? 1.5 : 1);
+    const base = (paddle.glyph ? letterHeight : BASE_HEIGHT) * (paddle.boostRemaining > 0 ? 1.5 : 1);
     const height = base * (initials?.reach(side) ?? 1);
     if (paddle.height !== height) resizePaddle(paddle, height);
   }
@@ -151,35 +163,71 @@ export function createMatch({
     p.y = clamp(p.y + distance, 0, HEIGHT - p.height);
   }
 
-  function paddleBounce(p, side, previous) {
-    const b = state.ball;
-    const incoming = side === 'left' ? b.vx < 0 : b.vx > 0;
-    const crossedFace = side === 'left' ? previous.x >= p.x + p.width && b.x <= p.x + p.width :
-      previous.x + b.width <= p.x && b.x + b.width >= p.x;
-    const fraction = side === 'left' ?
-      (p.x + p.width - previous.x) / (b.x - previous.x) :
-      (p.x - b.width - previous.x) / (b.x - previous.x);
-    const crossingY = previous.y + (b.y - previous.y) * fraction + b.height / 2;
-    const flatFaceCrossing = crossedFace && crossingY >= p.y && crossingY <= p.y + p.height;
-    if (!incoming || !(circleContact(b, p) || flatFaceCrossing)) return;
-    b.x = side === 'left' ? p.x + p.width : p.x - b.width;
-    const offset = clamp((b.y + b.height / 2 - p.y - p.height / 2) / (p.height / 2), -1, 1);
-    const incomingSpeed = Math.hypot(b.vx, b.vy);
-    const bounceSpeed = incomingSpeed + (contacts.has(side) ? 0 : COLLISION_SPEED_INCREMENT);
-    const { angle, speed } = powers.returnShot(side, offset * Math.PI * 0.36, bounceSpeed);
+  function paddleBounce(side, previous) {
+    const paddle = state[side];
+    const ball = state.ball;
+    const direction = side === 'left' ? 1 : -1;
+    if (ball.vx * direction >= 0) return;
+    const strike = paddle.glyph
+      ? strikeLetter(paddle, direction)
+      : strikeFlatPaddle(paddle, direction, previous);
+    if (!strike) return;
+
+    const speed = Math.hypot(ball.vx, ball.vy);
+    const faster = speed + (contacts.has(side) ? 0 : COLLISION_SPEED_INCREMENT);
+    const returned = powers.returnShot(side, strike.angle, faster);
     if (side === 'left' && !contacts.has(side)) state.leftReturns++;
-    b.vx = Math.cos(angle) * speed * (side === 'left' ? 1 : -1);
-    b.vy = Math.sin(angle) * speed;
+    ball.vx = direction * Math.cos(returned.angle) * returned.speed;
+    ball.vy = Math.sin(returned.angle) * returned.speed;
+    // A charged shot owns the flight until contact. A passive curve must
+    // never steer a deliberate smash or an armed letter power off course.
+    bend = state.dingerSide || paddle.abilityArmed ? null : startBend(strike.bend);
     initials?.onReturn(side);
     contacts.add(side);
     state.lastPaddle = side;
   }
 
+  function letterContact(paddle) {
+    // The fastest checks stay cheap while the ball crosses open court.
+    const reach = Math.hypot(paddle.width, paddle.height) / 2 + state.ball.width;
+    const dx = paddle.x + paddle.width / 2 - state.ball.x - state.ball.width / 2;
+    if (Math.abs(dx) > reach && !paddle.spinRemaining) return null;
+    return ballContact(placeLetter(paddle, court), state.ball);
+  }
+
+  function strikeLetter(paddle, direction) {
+    const ball = state.ball;
+    const hit = letterContact(paddle);
+    if (!hit || hit.nx * direction < -0.001) return null;
+    ball.x += hit.nx * hit.depth;
+    ball.y = clamp(ball.y + hit.ny * hit.depth, 0, HEIGHT - ball.height);
+    const shot = chooseLetterShot(paddle.glyph, hit, ball);
+    const name = paddle.swingRemaining ? 'Smash' : shot.name;
+    state.impact = { x: hit.x, y: hit.y, remaining: 0.42, label: paddle.glyph + ' · ' + name };
+    return shot;
+  }
+
+  function strikeFlatPaddle(paddle, direction, previous) {
+    const ball = state.ball;
+    const face = direction > 0 ? paddle.x + paddle.width : paddle.x - ball.width;
+    const fraction = (face - previous.x) / (ball.x - previous.x);
+    const crossingY = previous.y + (ball.y - previous.y) * fraction + ball.height / 2;
+    const crossed = fraction >= 0 && fraction <= 1 && crossingY >= paddle.y && crossingY <= paddle.y + paddle.height;
+    if (!crossed && !circleContact(ball, paddle)) return null;
+    ball.x = face;
+    const offset = (ball.y + ball.height / 2 - paddle.y - paddle.height / 2) / (paddle.height / 2);
+    return { angle: clamp(offset, -1, 1) * Math.PI * 0.36 };
+  }
+
+  function touchingPaddle(paddle, includeEdge = false) {
+    if (paddle.glyph) return !!letterContact(paddle);
+    return circleContact(state.ball, paddle, includeEdge);
+  }
+
   function releaseSeparatedContacts() {
     const b = state.ball;
     for (const side of ['left', 'right']) {
-      const p = state[side];
-      if (!circleContact(b, p, true)) contacts.delete(side);
+      if (contacts.has(side) && !touchingPaddle(state[side], true)) contacts.delete(side);
     }
     if (b.y > 0) contacts.delete('top');
     if (b.y + b.height < HEIGHT) contacts.delete('bottom');
@@ -191,6 +239,7 @@ export function createMatch({
     b.y = side === 'top' ? 0 : HEIGHT - b.height;
     if (!incoming) return;
     b.vy = -b.vy;
+    bend = null;
     initials?.onBounce('wall');
     if (!contacts.has(side)) increaseBallSpeed();
     contacts.add(side);
@@ -221,6 +270,7 @@ export function createMatch({
     if (face === 'bottom') { b.y = o.y + o.height; b.vy = Math.abs(b.vy); }
     if (face === 'left') { b.x = o.x - b.width; b.vx = -Math.abs(b.vx); }
     if (face === 'right') { b.x = o.x + o.width; b.vx = Math.abs(b.vx); }
+    bend = null;
     initials?.onBounce('block');
     increaseBallSpeed();
     o.hits--;
@@ -238,7 +288,7 @@ export function createMatch({
     const defender = dingerSide === 'left' ? 'right' : 'left';
     const foul = ball.y <= 0 || ball.y + ball.height >= HEIGHT;
     const passed = ball.x + ball.width < 0 || ball.x > WIDTH;
-    if (!foul && !passed && !circleContact(ball, state[defender])) return;
+    if (!foul && !passed && !touchingPaddle(state[defender])) return;
     state.dingerSide = null;
     powers.announce(foul ? 'Foul!' : 'Home run!');
     point(foul ? defender : dingerSide);
@@ -247,6 +297,14 @@ export function createMatch({
   const stationary = () => 0;
   function tick(dt, { left = stationary, right = null }) {
     if (state.phase !== 'playing') return;
+    if (state.impact) {
+      state.impact.remaining -= dt;
+      if (state.impact.remaining <= 0) state.impact = null;
+    }
+    if (bend) {
+      bendShot(state.ball, bend, dt);
+      if (bend.remaining <= 0) bend = null;
+    }
     powers.step(dt);
     initials?.step(dt);
     movePaddle('left', left, dt);
@@ -271,8 +329,8 @@ export function createMatch({
     }
     if (b.y <= 0) wallBounce('top');
     if (b.y + b.height >= HEIGHT) wallBounce('bottom');
-    paddleBounce(state.left, 'left', previous);
-    paddleBounce(state.right, 'right', previous);
+    paddleBounce('left', previous);
+    paddleBounce('right', previous);
     obstacleBounce(previous);
     if (b.x + b.width < 0) point('right');
     else if (b.x > WIDTH) point('left');

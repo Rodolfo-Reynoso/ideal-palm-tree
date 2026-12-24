@@ -1,3 +1,4 @@
+import { bounceHint } from './letter-rebounds.mjs';
 import { createMatch } from './match.mjs';
 import { createArcade } from './arcade.mjs';
 import { chapters, makeExhibition } from './story.mjs';
@@ -12,6 +13,9 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
 
   function prepare(practice = false) {
     const options = { ...level, random, difficulty, practice };
+    if (!level.kind && (state.mode === 'story' || level.letters)) {
+      options.paddleLetters = { left: level.playerInitial || 'J', right: level.opponentInitial };
+    }
     const game = level.kind ? createArcade(options) : createMatch(options);
     game.action('start');
     return game;
@@ -32,7 +36,7 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
     level = makeExhibition(power);
     if (letter && power === 'grow') {
       level = { ...level, playerInitial: letter, letters: { left: letter, right: null },
-        title: 'Letter practice', objective: 'First to two. Use your letter power once per rally after the serve. Press E or tap Power.' };
+        title: 'Letter practice', objective: bounceHint(letter) + ' Press E or tap Power for your special move.' };
     }
     match = prepare();
     state.stage = 'freeplay-ready';

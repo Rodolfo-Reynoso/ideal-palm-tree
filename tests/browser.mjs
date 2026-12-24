@@ -14,6 +14,7 @@ try {
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
   const first = await openGame({ hasTouch: true });
   await checkWarmupAndPause(first);
+  await checkLetterPreview(first);
   await checkSmallScreens(first);
   const second = await openGame();
   await checkHandoff(first, second);
@@ -46,6 +47,14 @@ async function checkWarmupAndPause(page) {
   await page.getByRole('button', { name: 'Start practice' }).click();
   await page.locator('#pause').waitFor();
   const start = await paddleCenter(page);
+  const hookPixels = await page.evaluate(() => {
+    const c = document.querySelector('canvas').getContext('2d');
+    const colorAt = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data).slice(0, 3);
+    return { stem: colorAt(82, 325), hook: colorAt(28, 349), opening: colorAt(28, 325) };
+  });
+  assert.deepEqual(hookPixels.stem, [255, 101, 74]);
+  assert.deepEqual(hookPixels.hook, hookPixels.stem);
+  assert.notDeepEqual(hookPixels.opening, hookPixels.stem);
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(locatePaddle, start - 10);
   await page.keyboard.up('ArrowUp');
@@ -64,8 +73,9 @@ async function checkWarmupAndPause(page) {
 // cannot satisfy the control check if the player sees a frozen court.
 function locatePaddle(threshold) {
   const context = document.querySelector('canvas').getContext('2d');
-  // Sample the edge so wide initials like Ñ cannot hide the paddle.
-  const strip = context.getImageData(20, 0, 1, 650).data;
+  // Read J's upright in Story and the edge of the standard online paddle.
+  const x = document.querySelector('#game').classList.contains('networked') ? 20 : 82;
+  const strip = context.getImageData(x, 0, 1, 650).data;
   const rows = [];
   for (let y = 0; y < 650; y++) {
     const r = y * 4;
@@ -79,6 +89,24 @@ function locatePaddle(threshold) {
 async function paddleCenter(page) {
   await page.waitForFunction(locatePaddle);
   return page.evaluate(locatePaddle);
+}
+
+async function checkLetterPreview(page) {
+  await page.click('#choose-free');
+  await page.getByRole('button', { name: /Letter practice/ }).click();
+  const preview = page.locator('#bounce-preview');
+  await preview.waitFor();
+  const imageOfJ = await preview.evaluate(canvas => canvas.toDataURL());
+  await page.locator('#roster').getByRole('button', { name: 'Y', exact: true }).click();
+  assert.match(await page.textContent('#bounce-hint'), /fork/);
+  assert.notEqual(await preview.evaluate(canvas => canvas.toDataURL()), imageOfJ);
+  await page.click('#play-now');
+  assert.match(await page.textContent('#scene-copy'), /fork/);
+  await page.click('#primary');
+  await page.locator('#power-touch:enabled').waitFor();
+  await page.tap('#power-touch');
+  await page.locator('#power-touch:disabled').filter({ hasText: 'Armed' }).waitFor();
+  await page.click('#leave');
 }
 
 async function checkSmallScreens(page) {
