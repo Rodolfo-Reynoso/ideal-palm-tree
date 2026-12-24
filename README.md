@@ -15,7 +15,9 @@ A letter called J is missing the rest of a name. Play six chapters, try a rule i
 | JoN | Beat N to two by following the solid ball. Hollow copies never score. |
 | JohN | Win three points with growth, spin, giant ball, decoys and swings in the same match. |
 
-In Story mode and Free Play → Letter practice, the ball has to touch a stroke of the letter. J’s hook scoops the ball upward, the upright drives it across and the cap chops it down. N crosses lanes. Y’s fork hits high and the stem hits low. Look for the name of the return at contact. Letter practice previews three shots per letter and lets you try all 27 automatic returns with or without an extra power. The other Free Play rules and online courts keep their standard paddles.
+In Story mode and Free Play → Letter practice, the ball has to touch a stroke of the letter. J’s hook scoops the ball upward, the upright drives it across and the cap chops it down. N crosses lanes. Y’s fork hits high and the stem hits low. Look for the name of the return at contact. A shot trapped between strokes can rebound through the opening it came in through.
+
+In **Letter practice**, choose any of the 27 letters and switch between **Left** and **Right**. The letter stays upright and the three dotted paths show how that side returns high, middle and low hits. Try a low shot at L. On the left, the foot kicks it up. On the right, the upright sends it slightly down. Try O for comparison. Its round rim plays the same on either side. You can add a power on either side. The other Free Play rules and online courts keep their standard paddles.
 
 Move with W/S or the up/down arrows. Double-tap a direction or hold it and press Shift to dash. The burst costs one second of half-speed recovery. Space swings on the courts that allow it. In JoB and OH⁻ use A/D or left/right. The middle of the sideways J aims at a target, the cap banks left and the right hook curls the ball back. Dragging on the court or using the touch controls also works.
 

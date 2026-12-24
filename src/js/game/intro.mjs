@@ -3,8 +3,27 @@ import { createMatch } from './match.mjs';
 import { createArcade } from './arcade.mjs';
 import { chapters, makeExhibition } from './story.mjs';
 
+const stationary = () => 0;
+
+function makeLetterPractice(level, letter, side) {
+  const human = { letter, bot: false };
+  const bot = { letter: level.opponentInitial, bot: true };
+  const players = {
+    left: { name: 'Left', ...(side === 'left' ? human : bot) },
+    right: { name: 'Right', ...(side === 'right' ? human : bot) },
+  };
+  return {
+    ...level, title: players.left.letter + ' vs ' + players.right.letter,
+    playerInitial: players.left.letter, opponentInitial: players.right.letter, practiceSide: side, players,
+    arena: 'You play on the ' + side, subtitle: 'You · ' + side + ' · First to ' + level.targetScore,
+    objective: bounceHint(letter, side),
+    letters: { left: null, right: null, [side]: letter },
+    paddleLetters: { left: players.left.letter, right: players.right.letter },
+  };
+}
+
 export function createIntro({ random = Math.random, difficulty = 'normal', chapter = 0,
-  exhibition, letter, onClear = () => {} } = {}) {
+  exhibition, letter, practiceSide = 'left', onClear = () => {} } = {}) {
   const state = { chapter, mode: 'story', stage: 'dialogue', conversation: 'opening',
     line: 0, practiceMoved: false, returnsBeforeMovement: 0 };
   let level = chapters[chapter];
@@ -13,7 +32,7 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
 
   function prepare(practice = false) {
     const options = { ...level, random, difficulty, practice };
-    if (!level.kind && (state.mode === 'story' || level.letters)) {
+    if (!level.kind && state.mode === 'story') {
       options.paddleLetters = { left: level.playerInitial || 'J', right: level.opponentInitial };
     }
     const game = level.kind ? createArcade(options) : createMatch(options);
@@ -35,8 +54,7 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
     state.mode = 'freeplay';
     level = makeExhibition(power);
     if (letter && power === 'grow') {
-      level = { ...level, playerInitial: letter, letters: { left: letter, right: null },
-        title: 'Letter practice', objective: bounceHint(letter) + ' Press E or tap Power for your special move.' };
+      level = makeLetterPractice(level, letter, practiceSide === 'right' ? 'right' : 'left');
     }
     match = prepare();
     state.stage = 'freeplay-ready';
@@ -89,7 +107,7 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
     if (!['practice', 'match', 'freeplay'].includes(state.stage)) return;
     if (name === 'hold') return match.action('pause');
     if (name === 'pause') return match.action(match.state.phase === 'paused' ? 'resume' : 'pause');
-    if (match.state.phase === 'playing' && !level.kind) match.action(name);
+    if (match.state.phase === 'playing' && !level.kind) match.action(name, level.practiceSide);
   }
 
   function step(seconds, controllers = {}) {
@@ -97,6 +115,8 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
     const game = match.state;
     const previousY = game.left?.y;
     const previousReturns = game.leftReturns;
+    // The base match defaults to a stationary left player and a right bot.
+    if (level.practiceSide === 'right') controllers = { left: null, right: stationary, ...controllers };
     match.step(seconds, controllers);
     if (state.stage === 'practice') {
       if (!state.practiceMoved && game.left.y !== previousY) {
@@ -118,6 +138,7 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
 
   return {
     state, action, step,
+    get playerSide() { return level.practiceSide ?? 'left'; },
     get match() { return match; },
     get level() { return level; },
     get line() { return state.stage === 'dialogue' ? level[state.conversation][state.line] : null; },

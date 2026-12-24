@@ -1,35 +1,42 @@
-import { createMatch, HEIGHT } from './match.mjs';
+import { createMatch, HEIGHT, WIDTH } from './match.mjs';
 import { placeLetter } from './letter-shapes.mjs';
-import { paintLetter, coral } from './letter-art.mjs';
+import { paintLetter, coral, mint } from './letter-art.mjs';
+
+const still = { left: () => 0, right: () => 0 };
 
 // Sample real serves into the upper, middle and lower strokes. The guide
 // stays accurate as the shapes and their angles change during playtesting.
-export function drawReturnPreview(canvas, glyph) {
+export function drawReturnPreview(canvas, glyph, side) {
   const c = canvas.getContext('2d');
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
-  c.translate(0, (canvas.height - HEIGHT) / 2);
-  const game = createMatch({ paddleLetters: { left: glyph }, power: 'none', random: () => 0.5 });
-  paintLetter(c, placeLetter(game.state.left), coral);
-  for (const height of [0.14, 0.5, 0.86]) traceReturn(c, game, height);
+  // Move the viewport rather than flipping the letter or reusing a left-side path.
+  const left = side === 'left';
+  c.translate(left ? 0 : canvas.width - WIDTH, (canvas.height - HEIGHT) / 2);
+  const game = createMatch({ paddleLetters: { [side]: glyph }, power: 'none', random: () => 0.5 });
+  paintLetter(c, placeLetter(game.state[side]), left ? coral : mint);
+  for (const height of [0.14, 0.5, 0.86]) traceReturn(c, game, side, height);
   c.restore();
 }
 
-function traceReturn(c, game, height) {
+function traceReturn(c, game, side, height) {
   game.action('restart');
   game.action('start');
-  const { left, ball } = game.state;
+  const paddle = game.state[side];
+  const ball = game.state.ball;
+  const left = side === 'left';
   game.state.serveRemaining = 0;
-  ball.x = left.x + left.width + 5;
-  ball.y = left.y + left.height * height - ball.height / 2;
-  ball.vx = -250;
+  ball.x = left ? paddle.x + paddle.width + 5 : paddle.x - ball.width - 5;
+  ball.y = paddle.y + paddle.height * height - ball.height / 2;
+  ball.vx = left ? -250 : 250;
   const radius = ball.width / 2;
   c.beginPath();
   for (let i = 0; i < 120; i++) {
-    game.step(1 / 120);
-    if (game.state.lastPaddle !== 'left') continue;
+    game.step(1 / 120, still);
+    if (game.state.lastPaddle !== side) continue;
     c.lineTo(ball.x + radius, ball.y + radius);
-    if (ball.x + radius >= c.canvas.width - 20 ||
+    const distanceFromEdge = left ? ball.x + radius : WIDTH - ball.x - radius;
+    if (distanceFromEdge >= c.canvas.width - 20 ||
         Math.abs(ball.y + radius - HEIGHT / 2) >= c.canvas.height / 2 - 12) break;
   }
   c.setLineDash([5, 7]);

@@ -15,6 +15,7 @@ try {
   const first = await openGame({ hasTouch: true });
   await checkWarmupAndPause(first);
   await checkLetterPreview(first);
+  await checkRightPractice(first);
   await checkSmallScreens(first);
   const second = await openGame();
   await checkHandoff(first, second);
@@ -109,6 +110,36 @@ async function checkLetterPreview(page) {
   await page.click('#leave');
 }
 
+async function checkRightPractice(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.click('#choose-free');
+  await page.getByRole('button', { name: /Letter practice/ }).click();
+  await page.locator('#roster').getByRole('button', { name: 'J', exact: true }).tap();
+  const preview = page.locator('#bounce-preview');
+  const leftImage = await preview.evaluate(canvas => canvas.toDataURL());
+  assert.match(await page.textContent('#bounce-hint'), /scoops/);
+  const right = page.locator('#practice-side [data-side=right]');
+  await right.tap();
+  assert.equal(await right.getAttribute('aria-pressed'), 'true');
+  assert.match(await page.textContent('#bounce-hint'), /tip flicks/);
+  assert.notEqual(await preview.evaluate(canvas => canvas.toDataURL()), leftImage);
+  await page.tap('#play-now');
+  assert.equal(await page.textContent('#kicker'), 'You play on the right');
+  assert.equal(await page.textContent('#scene-title'), 'N vs J');
+  await page.tap('#primary');
+  await page.keyboard.down('ArrowUp');
+  // Only the mint J's upright can paint this spot above its starting position.
+  await page.waitForFunction(() => {
+    const context = document.querySelector('canvas').getContext('2d');
+    const [r, g, b] = context.getImageData(622, 246, 1, 1).data;
+    return r === 100 && g === 220 && b === 205;
+  });
+  await page.keyboard.up('ArrowUp');
+  await page.tap('#power-touch:enabled');
+  await page.locator('#power-touch:disabled').filter({ hasText: 'Armed' }).waitFor();
+  await page.click('#leave');
+}
+
 async function checkSmallScreens(page) {
   for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }, { width: 768, height: 1024 }]) {
     await page.setViewportSize(viewport);
@@ -145,6 +176,7 @@ async function checkHandoff(first, second) {
 
 async function hostPrivateCourt(host) {
   await host.click('#choose-online');
+  assert.equal(await host.isVisible('#practice-side'), false);
   assert.equal(await host.locator('#roster button').count(), 27);
   await host.fill('#nickname', 'Mia Cruz');
   assert.equal(await host.textContent('#picked'), 'M');

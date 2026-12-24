@@ -72,6 +72,52 @@ dialog[data-view]
       color: white
       background: $ink
       box-shadow: 0 2px $red
+#practice-side
+  display: flex
+  border-radius: 9px
+  border: 2px solid $ink
+  background: #fffdf7
+  padding: 2px
+  margin-bottom: 4px
+  button
+    gap: 4px
+    border-radius: 5px
+    font-size: 14px
+    min-width: 70px
+    min-height: 32px
+    color: $ink
+    font-weight: 700
+    &[aria-pressed=true]
+      background: $ink
+      color: $paper
+      &::before
+        content: ""
+        width: 8px
+        height: 8px
+        border-radius: 50%
+        background: #ff775e
+      &[data-side=right]::before
+        background: $teal
+  @media (max-width: 380px)
+    button
+      min-width: 54px
+      min-height: 28px
+      font-size: 12px
+.has-power:not(.networked) .court
+  container-type: inline-size
+@container (max-width: 345px)
+  .has-power .panel
+    padding: 8px
+    .card
+      width: 96%
+      padding: 9px 12px
+      h2
+        font-size: 26px
+        margin-block: 4px
+      p
+        font-size: 13px
+        margin: 5px 0 10px
+        line-height: 1.25
 #bounce-guide
   margin-top: 12px
   display: flex
@@ -84,6 +130,9 @@ dialog[data-view]
   border-bottom: 1px dashed #fff7e266
   canvas
     width: 34%
+  &[data-side=right]
+    flex-direction: row-reverse
+    padding-inline: 12px 6px
   strong
     color: $teal
     font: 900 21px/1 $display
@@ -437,6 +486,9 @@ dialog[data-view=records]
       padding-block: 3px
     .profile-label, .letter-legend
       margin: 4px 0
+    .letter-legend:has(#practice-side:not([hidden]))
+      margin-top: 12px
+      font-size: 13px
     #signature
       margin-top: 7px
       padding: 5px 8px

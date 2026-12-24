@@ -37,7 +37,7 @@ export function showHelp() {
   const content = openModal('Field guide', 'How to play');
   const sections = [
     ['Pong', 'Move with W / S or ↑ / ↓. Aim a return with the edge of the paddle. Double-tap a direction or hold it and press Shift to dash. You move at half speed for a second afterward.'],
-    ['Letter paddles', 'In Story and Letter practice, only the strokes hit the ball. J’s hook curls it up, the middle drives it straight and the cap chops down. N crosses lanes. Y’s fork hits high and its stem hits low. These returns happen automatically.'],
+    ['Letter paddles', 'Only the strokes hit the ball in Story and Letter practice. On the left, J’s hook curls it up, the middle drives it straight and the cap chops down. N crosses lanes. Y’s fork hits high and its stem hits low. Switch sides in Letter practice to try the other edge of the same letter.'],
     ['Special moves', 'Break the gold block for a 15-second growth boost. In Dingers and All powers, press Space just before contact. Aim straight to avoid a foul. Only solid balls score.'],
     ['Letter powers', 'Pick an initial in Play online or Free play → Letter practice. Press E or tap Power once per rally after the serve. The gold block is a separate boost.'],
     ['Online play', 'Join a public court or create a private one. Share the code or copy the link while you’re on court. Both players need to move in a match for the result to count.'],
@@ -148,7 +148,7 @@ export function sceneContent(flow, act, home) {
       label: 'Retry level', action: () => act('skip'), extra: 'Main menu', alternate: home };
   }
   if (stage === 'freeplay-end') {
-    return { tag: 'Full time', title: match.state.winner === 'left' ? 'You win!' : 'Rival wins',
+    return { tag: 'Full time', title: match.state.winner === flow.playerSide ? 'You win!' : 'Rival wins',
       copy: level.title, label: 'Rematch', action: () => act('restart'), extra: 'Main menu', alternate: home };
   }
 }
@@ -157,9 +157,10 @@ export function updateSidebar(level, mode, chapter, practice) {
   const arcade = !!level.kind;
   const swing = ['dinger', 'mix'].includes(level.power);
   const heading = mode === 'story' ? 'Chapter ' + pad(chapter + 1) + ' / 06' : mode === 'online' ? 'Online' : 'Free play';
-  setText('chapter-number', practice ? 'Warm-up' : heading);
+  setText('chapter-number', level.practiceSide ? 'Letter practice' : practice ? 'Warm-up' : heading);
   setText('chapter-title', level.title);
-  setText('subtitle', mode === 'freeplay' ? 'First to ' + level.targetScore : level.subtitle);
+  const standardFreePlay = mode === 'freeplay' && !level.practiceSide;
+  setText('subtitle', standardFreePlay ? 'First to ' + level.targetScore : level.subtitle);
   setText('objective', practice ? 'Move J. Aim with the stem, or catch the ball on the hook to scoop it up.' : level.objective);
   setText('bindings', arcade ? '← →   /   A D     Move' : '↑ ↓   /   W S     Move' +
     (practice ? '' : '\nDouble-tap    Dash') + (swing ? '\nSpace    Swing' : ''));

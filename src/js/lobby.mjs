@@ -13,7 +13,17 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
   const name = get('nickname');
   name.value = profile.name;
   let chosen = profile.letter;
+  let side = 'left';
   const selected = () => chosen || initials(name.value)[0] || (practice ? 'J' : '');
+
+  function showPracticeShot(letter) {
+    for (const button of get('practice-side').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.side === side));
+    }
+    get('bounce-guide').dataset.side = side;
+    setText('bounce-hint', bounceHint(letter, side));
+    drawReturnPreview(get('bounce-preview'), letter, side);
+  }
 
   function paintChoice() {
     const letter = selected();
@@ -27,10 +37,7 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     const reset = get('from-name');
     reset.disabled = auto && choices.length < 2;
     reset.textContent = choices.length > 1 ? 'Initials ' + choices.join(' / ') : choices.length ? 'Use ' + choices[0] : 'Auto';
-    if (practice) {
-      setText('bounce-hint', bounceHint(letter));
-      drawReturnPreview(get('bounce-preview'), letter);
-    }
+    if (practice) showPracticeShot(letter);
     setText('picked', letter || '?');
     setText('power-title', letter ? abilities[letter].name : 'Guest');
     setText('power-description', letter ? abilities[letter].description : 'Get J on the left or N on the right, or choose any letter above.');
@@ -44,6 +51,12 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     button.onclick = () => { chosen = letter; paintChoice(); };
     get('roster').append(button);
   }
+  for (const button of get('practice-side').children) {
+    button.onclick = () => {
+      side = button.dataset.side;
+      showPracticeShot(selected());
+    };
+  }
   name.oninput = () => { chosen = ''; paintChoice(); };
   get('from-name').onclick = () => {
     const [first, last] = initials(name.value);
@@ -52,6 +65,7 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
   };
 
   function setMode(isInvite) {
+    get('practice-side').hidden = !practice;
     get('bounce-guide').hidden = !practice;
     get('picked').hidden = !!practice;
     get('from-name').hidden = !!practice;
@@ -63,7 +77,7 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     get('entry-error').hidden = true;
     setText('modal-title', practice ? 'Letter practice' : isInvite ? 'Join a friend' : 'Pick your player');
     setText('play-now', practice ? 'Play against bot' : isInvite ? 'Join private room' : 'Join court · Quick Play');
-    setText('privacy', practice ? 'The bounce is automatic. Add your power with E or tap Power once per rally.' :
+    setText('privacy', practice ? 'Switch sides to try the other edge. Press E or tap Power once per rally.' :
       isInvite ? 'Only people with the code can join. Private results stay off the public leaderboard.' :
       'Quick Play shows your nickname to rivals and on the public leaderboard. Use an alias. Stats stay with this browser.');
     if (isInvite && !get('invite-code').value) get('invite-code').focus();
@@ -80,7 +94,7 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     const letter = selected();
     if (practice) {
       get('modal').close();
-      return practice(letter);
+      return practice(letter, side);
     }
     const nickname = name.value.normalize('NFC').trim().replace(/\s+/g, ' ');
     if (nickname && !isNickname(nickname)) {

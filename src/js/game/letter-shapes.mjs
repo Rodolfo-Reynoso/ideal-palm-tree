@@ -26,7 +26,7 @@ function placeStrokes(letter, scaleX, scaleY, angle, x, y, thickness, court) {
     x = clamp(x, thickness - left, court.width - right - thickness);
     y = clamp(y, thickness - top, court.height - bottom - thickness);
   }
-  return { strokes, x, y, radius: thickness, left, right, top, bottom };
+  return { strokes, x, y, radius: thickness, left, right, top, bottom, cos, sin };
 }
 
 export function placeLetter(paddle, court) {
@@ -77,6 +77,9 @@ export function ballContact(shape, ball) {
       hit = {
         x: shape.x + sx + nx * shape.radius, y: shape.y + sy + ny * shape.radius,
         nx, ny, depth: reach - distance, stroke, segment: i - 1,
+        // Resolve the contact normal in the letter's frame. The inside and
+        // outside of a C share a centerline, even when the letter rotates.
+        localNx: nx * shape.cos + ny * shape.sin,
         u: a.u + t * (b.u - a.u), v: a.v + t * (b.v - a.v),
       };
     }

@@ -126,11 +126,15 @@
     <div class="letter-legend">
       <strong>Choose your letter</strong>
       <button type="button" id="from-name" class="text-link">Use initials</button>
+      <div id="practice-side" role="group" aria-label="Play on the left or right" hidden>
+        <button type="button" data-side="left" aria-pressed="true">Left</button>
+        <button type="button" data-side="right" aria-pressed="false">Right</button>
+      </div>
     </div>
     <div id="roster" role="group" aria-label="Choose a letter"></div>
     <div id="bounce-guide" hidden>
       <canvas id="bounce-preview" width="244" height="198" aria-hidden="true"></canvas>
-      <div><strong>On contact</strong><p id="bounce-hint"></p></div>
+      <div><strong>On contact</strong><p id="bounce-hint" aria-live="polite"></p></div>
     </div>
     <div id="signature" role="status">
       <b id="picked"></b>

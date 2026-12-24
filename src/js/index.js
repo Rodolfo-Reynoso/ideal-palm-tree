@@ -58,6 +58,10 @@ function currentGame() {
   return flow?.match.state || remote?.match;
 }
 
+function playerSide() {
+  return remote?.side ?? flow?.playerSide;
+}
+
 function storePreferences() {
   updateMenu(progress);
   if (!saveProgress(storage, progress)) setText('record', 'Progress saved for this session');
@@ -73,7 +77,9 @@ function bindMenu() {
   get('chapters').onclick = () => showChapters(progress.cleared, chapter => startSolo({ chapter }));
   get('choose-free').onclick = () => showRules(
     exhibition => startSolo({ exhibition }),
-    () => choosePlayer({ storage, practice: letter => startSolo({ exhibition: 'grow', letter }) }),
+    () => choosePlayer({
+      storage, practice: (letter, practiceSide) => startSolo({ exhibition: 'grow', letter, practiceSide }),
+    }),
   );
   get('choose-online').onclick = () => choosePlayer({ storage, join: joinCourt });
   get('rankings').onclick = showStandings;
@@ -117,7 +123,7 @@ function bindCourt() {
   get('swing').onclick = () => act('swing');
   get('boost').onclick = () => {
     const state = currentGame();
-    const paddle = state[remote?.side || 'left'];
+    const paddle = state[playerSide()];
     const towardBall = state.ball.y + state.ball.height / 2 < paddle.y + paddle.height / 2 ? -1 : 1;
     act((direction() || towardBall) < 0 ? 'dash-up' : 'dash-down');
   };
@@ -156,7 +162,7 @@ function aimAtPointer(event) {
 function direction() {
   const state = currentGame();
   if (dragTarget === undefined || !state) return input.intent();
-  const paddle = state.paddle || state[remote?.side || 'left'];
+  const paddle = state.paddle || state[playerSide()];
   const center = state.kind ? paddle.x + paddle.width / 2 : paddle.y + paddle.height / 2;
   const offset = dragTarget - center;
   return Math.abs(offset) < (remote ? 13 : 4) ? 0 : Math.sign(offset);
@@ -271,7 +277,7 @@ function frame(now) {
   previousTime = now;
   if (flow) {
     const intent = direction();
-    flow.step(seconds, { left: () => intent });
+    flow.step(seconds, { [flow.playerSide]: () => intent });
     updateScene();
   } else if (remote) connection.send(direction());
   if (currentGame()) paintGame();
@@ -280,11 +286,11 @@ function frame(now) {
 
 function paintGame() {
   const state = currentGame();
-  const side = remote?.side || 'left';
+  const side = playerSide();
   const opening = flow?.state.stage === 'dialogue' && flow.state.conversation === 'opening';
   const visibleRival = flow?.showOpponent ?? true;
   render(c, state, flow?.level || level, {
-    showOpponent: visibleRival, showBall: visibleRival, players: remote?.players, side,
+    showOpponent: visibleRival, showBall: visibleRival, players: remote?.players ?? flow?.level.players, side,
     showScores: !opening && !state.practice, showObstacle: !opening, motion: !reducedMotion.matches,
   });
   audio.watch(state, side);

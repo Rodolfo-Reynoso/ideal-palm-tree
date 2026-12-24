@@ -10,13 +10,13 @@ import { bounceHint } from '../src/js/game/letter-rebounds.mjs';
 const still = { left: () => 0, right: () => 0 };
 const speed = ball => Math.hypot(ball.vx, ball.vy);
 
-function practice(letter) {
-  const flow = createIntro({ exhibition: 'grow', letter });
+function practice(letter, practiceSide = 'left') {
+  const flow = createIntro({ exhibition: 'grow', letter, practiceSide });
   flow.action('start');
   return flow.match;
 }
 
-function fireAt(game, side, height, pace = 250) {
+function fireAt(game, side, height, pace = 250, angle = 0) {
   const state = game.state;
   const paddle = state[side];
   const ball = state.ball;
@@ -24,8 +24,8 @@ function fireAt(game, side, height, pace = 250) {
   state.serveVelocity = null;
   ball.x = side === 'left' ? paddle.x + paddle.width + 5 : paddle.x - ball.width - 5;
   ball.y = paddle.y + paddle.height * height - ball.height / 2;
-  ball.vx = side === 'left' ? -pace : pace;
-  ball.vy = 0;
+  ball.vx = (side === 'left' ? -pace : pace) * Math.cos(angle);
+  ball.vy = pace * Math.sin(angle);
   for (let step = 0; step < 150 && state.lastPaddle !== side; step++) game.step(1 / 240, still);
   assert.equal(state.lastPaddle, side, paddle.glyph + ' missed at ' + height);
   return ball;
@@ -119,6 +119,56 @@ test('all 27 silhouettes have distinct return profiles and an automatic skill wi
     profiles.add(angles.join(','));
   }
   assert.equal(profiles.size, alphabet.length);
+});
+
+test('only asymmetric letters change the flight of a shot when switching sides', () => {
+  const symmetric = 'AHIMOTUVWXY';
+  for (const glyph of alphabet) {
+    let hasDifferentReturn = false;
+    for (const height of [0.14, 0.3, 0.5, 0.7, 0.86]) {
+      const left = fireAt(practice(glyph), 'left', height);
+      const right = fireAt(practice(glyph, 'right'), 'right', height);
+      assert.ok(left.vx > 0 && right.vx < 0, glyph);
+      assert.ok(Math.abs(speed(left) - speed(right)) < 1e-6, glyph);
+      if (Math.abs(left.vy - right.vy) > 1e-6) hasDifferentReturn = true;
+    }
+    assert.equal(hasDifferentReturn, !symmetric.includes(glyph), glyph);
+  }
+});
+
+test('J stays upright on the right so the ball can reach its pocket or flick off the tip', () => {
+  const pocket = practice('J', 'right');
+  const middle = fireAt(pocket, 'right', 0.5);
+  assert.ok(middle.x > pocket.state.right.x + 25);
+  assert.equal(pocket.state.impact.label, 'J · Pocket');
+  assert.equal(middle.vy, 0);
+
+  const tip = practice('J', 'right');
+  const flick = fireAt(tip, 'right', 0.86);
+  assert.equal(tip.state.impact.label, 'J · Flick');
+  assert.ok(flick.vy < -175);
+});
+
+test('switching sides reverses the low return on L and the diagonal shot on Z', () => {
+  assert.ok(fireAt(practice('L'), 'left', 0.86).vy < 0);
+  assert.ok(fireAt(practice('L', 'right'), 'right', 0.86).vy > 0);
+  assert.ok(fireAt(practice('Z'), 'left', 0.5).vy < 0);
+  assert.ok(fireAt(practice('Z', 'right'), 'right', 0.5).vy > 0);
+});
+
+test('deep shots leave through the opening without crossing another stroke or scoring a second hit', () => {
+  for (const [glyph, side, height, angle] of [['E', 'left', 76, 0], ['J', 'right', 27, 0.6]]) {
+    const game = practice(glyph, side);
+    const shape = placeLetter(game.state[side]);
+    const ball = fireAt(game, side, height / 108, 250, angle);
+    assert.equal(game.state.impact.label, glyph + ' · Rebound');
+    assert.ok(Math.abs(ball.vy + 260 * Math.sin(angle)) < 1e-6);
+    for (let frame = 0; frame < 90; frame++) {
+      game.step(1 / 240, still);
+      assert.ok((ballContact(shape, ball)?.depth ?? 0) < 0.25, glyph);
+      assert.ok(Math.abs(speed(ball) - 260) < 1e-6, glyph);
+    }
+  }
 });
 
 test('rotation and growth transform the same strokes that receive the shot', () => {

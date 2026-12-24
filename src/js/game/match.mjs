@@ -1,7 +1,7 @@
 import { createRallyPowers } from './powers.mjs';
 import { createLetterPowers } from './letters.mjs';
 import { placeLetter, ballContact, letterWidth, letterHeight } from './letter-shapes.mjs';
-import { chooseLetterShot, startBend, bendShot } from './letter-rebounds.mjs';
+import { chooseLetterShot, startBend, bendShot, clearsStrokes } from './letter-rebounds.mjs';
 import { createOpponent } from './opponent.mjs';
 export { botIntent } from './opponent.mjs';
 
@@ -173,9 +173,11 @@ export function createMatch({
       : strikeFlatPaddle(paddle, direction, previous);
     if (!strike) return;
 
-    const speed = Math.hypot(ball.vx, ball.vy);
+    const incoming = { vx: ball.vx, vy: ball.vy };
+    const speed = Math.hypot(incoming.vx, incoming.vy);
     const faster = speed + (contacts.has(side) ? 0 : COLLISION_SPEED_INCREMENT);
-    const returned = powers.returnShot(side, strike.angle, faster);
+    const angle = paddle.swingRemaining ? aimByHeight(paddle) : strike.angle;
+    const returned = powers.returnShot(side, angle, faster);
     if (side === 'left' && !contacts.has(side)) state.leftReturns++;
     ball.vx = direction * Math.cos(returned.angle) * returned.speed;
     ball.vy = Math.sin(returned.angle) * returned.speed;
@@ -183,28 +185,48 @@ export function createMatch({
     // never steer a deliberate smash or an armed letter power off course.
     bend = state.dingerSide || paddle.abilityArmed ? null : startBend(strike.bend);
     initials?.onReturn(side);
+    if (strike.shape && !clearsStrokes(strike.shape, ball, bend)) {
+      returnThroughOpening(paddle, previous, incoming);
+    }
     contacts.add(side);
     state.lastPaddle = side;
   }
 
-  function letterContact(paddle) {
+  function returnThroughOpening(paddle, previous, incoming) {
+    // A ball that entered through a narrow gap can retrace its path with
+    // the normal speed boost, without awarding another hit.
+    const ball = state.ball;
+    const scale = Math.hypot(ball.vx, ball.vy) / Math.hypot(incoming.vx, incoming.vy);
+    ball.x = previous.x;
+    ball.y = previous.y;
+    ball.vx = -incoming.vx * scale;
+    ball.vy = -incoming.vy * scale;
+    bend = null;
+    state.impact.label = paddle.glyph + ' · Rebound';
+  }
+
+  function nearbyLetter(paddle) {
     // The fastest checks stay cheap while the ball crosses open court.
     const reach = Math.hypot(paddle.width, paddle.height) / 2 + state.ball.width;
     const dx = paddle.x + paddle.width / 2 - state.ball.x - state.ball.width / 2;
     if (Math.abs(dx) > reach && !paddle.spinRemaining) return null;
-    return ballContact(placeLetter(paddle, court), state.ball);
+    return placeLetter(paddle, court);
   }
 
   function strikeLetter(paddle, direction) {
     const ball = state.ball;
-    const hit = letterContact(paddle);
-    if (!hit || hit.nx * direction < -0.001) return null;
+    const shape = nearbyLetter(paddle);
+    if (!shape) return null;
+    const hit = ballContact(shape, ball);
+    if (!hit) return null;
+    const approaching = ball.vx * hit.nx + ball.vy * hit.ny < 0;
+    if (hit.nx * direction < 0 && !approaching) return null;
     ball.x += hit.nx * hit.depth;
     ball.y = clamp(ball.y + hit.ny * hit.depth, 0, HEIGHT - ball.height);
     const shot = chooseLetterShot(paddle.glyph, hit, ball);
     const name = paddle.swingRemaining ? 'Smash' : shot.name;
     state.impact = { x: hit.x, y: hit.y, remaining: 0.42, label: paddle.glyph + ' · ' + name };
-    return shot;
+    return { ...shot, shape };
   }
 
   function strikeFlatPaddle(paddle, direction, previous) {
@@ -215,12 +237,20 @@ export function createMatch({
     const crossed = fraction >= 0 && fraction <= 1 && crossingY >= paddle.y && crossingY <= paddle.y + paddle.height;
     if (!crossed && !circleContact(ball, paddle)) return null;
     ball.x = face;
+    return { angle: aimByHeight(paddle) };
+  }
+
+  function aimByHeight(paddle) {
+    const ball = state.ball;
     const offset = (ball.y + ball.height / 2 - paddle.y - paddle.height / 2) / (paddle.height / 2);
-    return { angle: clamp(offset, -1, 1) * Math.PI * 0.36 };
+    return clamp(offset, -1, 1) * Math.PI * 0.36;
   }
 
   function touchingPaddle(paddle, includeEdge = false) {
-    if (paddle.glyph) return !!letterContact(paddle);
+    if (paddle.glyph) {
+      const shape = nearbyLetter(paddle);
+      return shape && !!ballContact(shape, state.ball);
+    }
     return circleContact(state.ball, paddle, includeEdge);
   }
 
