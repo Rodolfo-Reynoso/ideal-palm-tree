@@ -2,6 +2,7 @@ const DASH_TIME = 0.12;
 const DASH_DISTANCE = 96;
 const SWING_WINDOW = 0.55;
 const BALL_SIZE = 24;
+export const sharedSpinSeconds = 4;
 
 function countdown(remaining, seconds) {
   const next = remaining - seconds;
@@ -32,6 +33,7 @@ export function createRallyPowers(state, court) {
   const enabled = effect => state.power === effect || state.power === 'mix';
 
   function prepareServe() {
+    resetSpin();
     state.dingerSide = null;
     state.decoys = [];
     state.decoyRemaining = 0;
@@ -41,7 +43,6 @@ export function createRallyPowers(state, court) {
       Object.assign(paddle, {
         dashDirection: 0, dashRemaining: 0, recoveryRemaining: 0,
         dingerReady: enabled('dinger'), swingRemaining: 0, swingCooldown: 0,
-        spinRemaining: enabled('spin') ? 12 : 0, spinAngle: 0,
       });
     }
   }
@@ -52,8 +53,24 @@ export function createRallyPowers(state, court) {
     state.ball.y = Math.max(0, Math.min(state.ball.y, court.height - state.ball.height));
   }
 
-  function launchDecoys() {
+  function launch() {
     if (enabled('decoy')) spawnDecoys(12);
+    // Only the dedicated Spin cycle rule starts a rotation on its own.
+    if (state.power === 'spin') spinBoth(12);
+    if (state.power === 'mix') state.spinReady = true;
+  }
+
+  function spinBoth(seconds) {
+    state.left.spinRemaining = seconds;
+    state.right.spinRemaining = seconds;
+  }
+
+  function resetSpin() {
+    if (state.power === 'mix') state.spinReady = false;
+    for (const paddle of [state.left, state.right]) {
+      paddle.spinRemaining = 0;
+      paddle.spinAngle = 0;
+    }
   }
 
   function spawnDecoys(seconds) {
@@ -73,6 +90,11 @@ export function createRallyPowers(state, court) {
 
   function activate(name, side) {
     if (state.phase !== 'playing' || state.serveRemaining || state.practice) return;
+    if (name === 'ability' && state.spinReady) {
+      state.spinReady = false;
+      spinBoth(sharedSpinSeconds);
+      return;
+    }
     const paddle = state[side];
     if (name === 'swing' && paddle.dingerReady && !state.dingerSide) {
       paddle.dingerReady = false;
@@ -118,7 +140,7 @@ export function createRallyPowers(state, court) {
       if (paddle.spinRemaining) {
         paddle.spinRemaining = countdown(paddle.spinRemaining, dt);
         const direction = paddle === state.left ? 1 : -1;
-        paddle.spinAngle = direction * paddle.spinRemaining * Math.PI;
+        paddle.spinAngle = paddle.spinRemaining ? direction * paddle.spinRemaining * Math.PI : 0;
       }
       if (paddle.swingRemaining) {
         paddle.swingRemaining = countdown(paddle.swingRemaining, dt);
@@ -147,5 +169,5 @@ export function createRallyPowers(state, court) {
     return { angle: angle + spin, speed };
   }
 
-  return { prepareServe, launchDecoys, spawnDecoys, setGiant, activate, travel, step, announce, returnShot };
+  return { prepareServe, launch, resetSpin, spawnDecoys, setGiant, activate, travel, step, announce, returnShot };
 }

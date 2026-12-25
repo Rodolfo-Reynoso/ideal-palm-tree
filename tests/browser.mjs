@@ -17,12 +17,13 @@ try {
   await checkLetterPreview(first);
   await checkRightPractice(first);
   await checkSmallScreens(first);
+  await checkFinale();
   const second = await openGame();
   await checkHandoff(first, second);
   await checkPrivateMatch(first, second);
   await checkRankedMatch(first, second);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for solo play, small screens, drop-in play, private invites, powers and standings.');
+  console.log('Browser checks passed for solo play, optional spin, small screens, drop-in play, private invites, powers and standings.');
 } finally {
   await browser?.close();
   server.close();
@@ -146,15 +147,52 @@ async function checkSmallScreens(page) {
     await page.click('#choose-free');
     await page.locator('.option').filter({ hasText: 'All powers' }).click();
     await page.click('#primary');
-    for (const selector of ['canvas', '#pause', '#leave', '#swing']) {
+    for (const selector of ['canvas', '#pause', '#leave', '#swing', '#power-touch']) {
       const item = page.locator(selector);
       await item.waitFor();
       const box = await item.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, selector + ' outside screen width');
       assert.ok(box.y >= 0 && box.y + box.height <= viewport.height, selector + ' outside screen height');
     }
+    if (viewport.width === 320) {
+      const spin = page.locator('#power-touch:enabled');
+      await spin.waitFor();
+      assert.equal(await spin.textContent(), 'Spin');
+      const court = page.locator('.court');
+      const before = await court.boundingBox();
+      await spin.tap();
+      await page.locator('#active-effects').filter({ hasText: /Spin [1-4]s/ }).waitFor();
+      assert.deepEqual(await court.boundingBox(), before);
+    }
     await page.click('#leave');
   }
+}
+
+async function checkFinale() {
+  const page = await openGame();
+  await page.evaluate(() => {
+    localStorage.setItem('john-pong:campaign:1', JSON.stringify({ cleared: 5, sound: false }));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue story' }).click();
+  await page.click('#skip');
+  assert.equal(await page.textContent('#scene-title'), 'JohN');
+  await page.click('#primary');
+  await page.locator('#activate:enabled').waitFor();
+  assert.equal(await page.textContent('#ability-name'), 'Spin');
+  assert.doesNotMatch(await page.textContent('#active-effects'), /Spin/);
+  await page.keyboard.press('e');
+  await page.locator('#active-effects').filter({ hasText: /Spin [1-4]s/ }).waitFor();
+  assert.equal(await page.isDisabled('#activate'), true);
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Restart' }).click();
+  await page.click('#skip');
+  await page.click('#primary');
+  await page.locator('#activate:enabled').waitFor();
+  assert.doesNotMatch(await page.textContent('#active-effects'), /Spin/);
+  await page.click('#activate');
+  await page.locator('#active-effects').filter({ hasText: /Spin [1-4]s/ }).waitFor();
+  await page.close();
 }
 
 async function checkHandoff(first, second) {

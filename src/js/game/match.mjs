@@ -121,6 +121,7 @@ export function createMatch({
     state.scores[side]++;
     if (state.scores[side] >= state.targetScore) {
       state.winner = side;
+      powers.resetSpin();
       initials?.reset();
       if (initials) refreshPaddleSizes();
       state.phase = 'ended';
@@ -344,7 +345,7 @@ export function createMatch({
       if (state.serveRemaining === 0) {
         Object.assign(state.ball, state.serveVelocity);
         state.serveVelocity = null;
-        powers.launchDecoys();
+        powers.launch();
         initials?.launch();
       }
       return;

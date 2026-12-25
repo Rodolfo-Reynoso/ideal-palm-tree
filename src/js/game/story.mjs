@@ -81,7 +81,7 @@ export const chapters = [
   {
     id: 'john', title: 'JohN', subtitle: 'The whole name', arena: 'Center court',
     opponentInitial: 'N', power: 'mix', targetScore: 3,
-    objective: 'First to three. Swing at the solid ball, dodge the fakes and aim for the gold block. The giant ball and spinning letters change your returns.',
+    objective: 'First to three. Swing at the solid ball and break the gold block to grow. Spin is optional.',
     opening: [
       j('Why did you keep showing up, N?'),
       n('Do you know how boring it is being the last letter? I wanted someone to play with.'),

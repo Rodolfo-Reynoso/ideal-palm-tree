@@ -88,6 +88,22 @@ test('the full campaign plays through the tutorial and six distinct chapters to 
   assert.deepEqual(clears, [0, 1, 2, 3, 4, 5]);
 });
 
+test('Chapter 6 keeps J and N upright through every serve, return and swing without a spin input', () => {
+  const flow = createIntro({ chapter: 5, random: predictableServe });
+  flow.action('skip');
+  const { left, right } = flow.match.state;
+  assert.equal(left.glyph, 'J');
+  assert.equal(right.glyph, 'N');
+  playRound(flow, current => {
+    for (const paddle of [left, right]) {
+      assert.equal(paddle.spinRemaining, 0);
+      assert.equal(paddle.spinAngle, 0);
+    }
+    return chaseBall(current);
+  });
+  assert.equal(flow.match.state.scores.left, 3);
+});
+
 test('losing any chapter preserves the current chapter and allows a fresh retry or dialogue replay', () => {
   for (const [chapter, id] of chapterOrder.entries()) {
     const flow = createIntro({ chapter, random: predictableServe, onClear: () => assert.fail('Loss unlocked a chapter') });

@@ -13,13 +13,15 @@ A letter called J is missing the rest of a name. Play six chapters, try a rule i
 | JoY | Beat Y to two. Swing just before a return for a smash. Hit the opponent or pass them to score. Hit the top or bottom first and they score. |
 | OH⁻ | Hit O or H three times to erase the minus sign. O shoots wide and H drops the ball straight down. |
 | JoN | Beat N to two by following the solid ball. Hollow copies never score. |
-| JohN | Win three points with growth, spin, giant ball, decoys and swings in the same match. |
+| JohN | Win three points with growth, a giant ball, decoys and swings. Spin is optional. |
 
 In Story mode and Free Play → Letter practice, the ball has to touch a stroke of the letter. J’s hook scoops the ball upward, the upright drives it across and the cap chops it down. N crosses lanes. Y’s fork hits high and the stem hits low. Look for the name of the return at contact. A shot trapped between strokes can rebound through the opening it came in through.
 
 In **Letter practice**, choose any of the 27 letters and switch between **Left** and **Right**. The letter stays upright and the three dotted paths show how that side returns high, middle and low hits. Try a low shot at L. On the left, the foot kicks it up. On the right, the upright sends it slightly down. Try O for comparison. Its round rim plays the same on either side. You can add a power on either side. The other Free Play rules and online courts keep their standard paddles.
 
 Move with W/S or the up/down arrows. Double-tap a direction or hold it and press Shift to dash. The burst costs one second of half-speed recovery. Space swings on the courts that allow it. In JoB and OH⁻ use A/D or left/right. The middle of the sideways J aims at a target, the cap banks left and the right hook curls the ball back. Dragging on the court or using the touch controls also works.
+
+In Chapter 6 and Free Play → All powers, J and N stay upright unless you press **E** or tap **Spin** after the serve. Both letters rotate for four seconds or until the point ends. You can use Spin once per rally. Free Play → Spin cycle still rotates both letters automatically for the first 12 seconds of each rally. T’s Tilt affects only the rival.
 
 Press Enter to advance dialogue and P or Escape to pause a solo match. Losing lets you retry the chapter. Wins unlock the next chapter. Use Chapters to replay earlier ones. Free Play offers seven rules and Letter practice. It leaves story progress alone. Add `?debug` to see measured ball velocity.
 

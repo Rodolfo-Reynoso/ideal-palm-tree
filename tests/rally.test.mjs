@@ -164,7 +164,7 @@ test('giant ball changes real contact geometry and shrinks about its center afte
   assert.equal(giant.state.lastPaddle, 'left');
 });
 
-test('spin changes the return angle until the rotation ends', () => {
+test('the dedicated Spin cycle rule still rotates automatically and changes returns for 12 seconds', () => {
   const spin = launch('spin');
   const expired = launch('spin');
   expired.state.ball.vx = 0;
@@ -180,12 +180,73 @@ test('spin changes the return angle until the rotation ends', () => {
   assert.equal(expired.state.left.spinAngle, 0);
 });
 
+test('shared spin requires a live rally and turns both paddles for four seconds at most once', () => {
+  const game = startMatch('mix');
+  const { left, right, ball } = game.state;
+  game.action('ability');
+  assert.equal(left.spinRemaining, 0);
+  advance(game, 1.3);
+  ball.vx = 0;
+  advance(game, 1);
+  assert.equal(left.spinAngle, 0);
+  assert.equal(right.spinAngle, 0);
+  assert.equal(game.state.spinReady, true);
+
+  game.action('pause');
+  game.action('ability');
+  assert.equal(game.state.spinReady, true);
+  game.action('resume');
+  game.action('ability');
+  assert.equal(game.state.spinReady, false);
+  assert.equal(left.spinRemaining, 4);
+  assert.equal(right.spinRemaining, 4);
+  advance(game, 0.5);
+  assert.ok(Math.abs(Math.sin(left.spinAngle)) > 0.99);
+  assert.equal(left.spinAngle, -right.spinAngle);
+  game.action('pause');
+  advance(game, 2);
+  assertClose(left.spinRemaining, 3.5);
+  game.action('resume');
+  game.action('ability');
+  advance(game, 3.5);
+  game.action('ability');
+  for (const paddle of [left, right]) {
+    assert.equal(paddle.spinRemaining, 0);
+    assert.equal(paddle.spinAngle, 0);
+  }
+});
+
+test('a point ends shared spin immediately, including the winning point', () => {
+  const game = launch('mix');
+  const { left, right, ball } = game.state;
+  for (const score of [1, 2]) {
+    game.action('ability');
+    advance(game, 0.25);
+    assert.ok(left.spinRemaining > 0 && right.spinRemaining > 0);
+    Object.assign(ball, { x: -ball.width - 1, vx: -250 });
+    game.step(0.01, still);
+    assert.equal(game.state.scores.right, score);
+    assert.equal(game.state.spinReady, false);
+    for (const paddle of [left, right]) {
+      assert.equal(paddle.spinRemaining, 0);
+      assert.equal(paddle.spinAngle, 0);
+    }
+    advance(game, 1.3);
+  }
+  assert.equal(game.state.phase, 'ended');
+  game.action('restart');
+  assert.equal(left.spinRemaining, 0);
+  assert.equal(right.spinRemaining, 0);
+});
+
 test('the final rally combines powers and refreshes them when the next point begins', () => {
   const game = launch('mix');
   const { ball, left, obstacle } = game.state;
   assert.equal(ball.width, 48);
   assert.equal(game.state.decoys.length, 2);
-  assert.equal(left.spinRemaining, 12);
+  assert.equal(left.spinRemaining, 0);
+  assert.equal(game.state.right.spinRemaining, 0);
+  assert.equal(game.state.spinReady, true);
   assert.equal(left.dingerReady, true);
   assert.equal(obstacle.active, true);
   approachPaddle(game, 'left');
@@ -193,9 +254,13 @@ test('the final rally combines powers and refreshes them when the next point beg
   advance(game, 1);
   assert.equal(game.state.scores.left, 1);
   assert.equal(left.dingerReady, true);
+  assert.equal(game.state.spinReady, false);
   assert.equal(game.state.decoys.length, 0);
   advance(game, 1.3);
   assert.equal(game.state.decoys.length, 2);
+  assert.equal(game.state.spinReady, true);
+  assert.equal(left.spinAngle, 0);
+  assert.equal(game.state.right.spinAngle, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(game.state)), game.state);
 });
 

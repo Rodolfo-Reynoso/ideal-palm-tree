@@ -1,6 +1,12 @@
 import { abilities } from './game/letters.mjs';
+import { sharedSpinSeconds } from './game/powers.mjs';
 import { get, setText } from './interface.mjs';
 import { inviteLink } from './player.mjs';
+
+const sharedSpin = {
+  name: 'Spin',
+  description: 'Rotate both letters for up to ' + sharedSpinSeconds + ' seconds, once per rally.',
+};
 
 export function clearCourtLabels() {
   get('game').classList.remove('networked', 'has-power');
@@ -60,7 +66,8 @@ export function presentCourt(update, sound) {
 
 export function updatePower(state, side, waiting) {
   const paddle = state[side];
-  const power = abilities[paddle?.letter];
+  const isSpin = state.power === 'mix';
+  const power = isSpin ? sharedSpin : abilities[paddle?.letter];
   const enabled = !!power && !waiting;
   const wasEnabled = !get('power-readout').hidden;
   if (enabled !== wasEnabled) {
@@ -70,12 +77,15 @@ export function updatePower(state, side, waiting) {
   }
   if (!enabled) return;
 
-  const ready = paddle.abilityReady && state.phase === 'playing' && !state.serveRemaining;
-  const status = powerStatus(state, paddle, ready);
+  const available = isSpin ? state.spinReady : paddle.abilityReady;
+  const remaining = isSpin ? paddle.spinRemaining : paddle.abilityRemaining;
+  const ready = available && state.phase === 'playing' && !state.serveRemaining;
+  const status = powerStatus(state, ready, paddle.abilityArmed, remaining);
   setText('touch-move', power.name);
   setText('ability-name', power.name);
   setText('power-key', status);
-  setText('power-touch', ready ? 'Power' : status);
+  const touchLabel = isSpin ? 'Spin' : 'Power';
+  setText('power-touch', ready ? touchLabel : status);
   setText('ability-hint', power.description);
   const activate = get('activate');
   const touch = get('power-touch');
@@ -87,12 +97,12 @@ export function updatePower(state, side, waiting) {
   if (touch.getAttribute('aria-label') !== label) touch.setAttribute('aria-label', label);
 }
 
-function powerStatus(state, paddle, ready) {
+function powerStatus(state, ready, armed, remaining) {
   if (ready) return 'E';
   if (state.phase === 'paused') return 'Paused';
   if (state.phase === 'ended') return 'End';
   if (state.serveRemaining || state.phase !== 'playing') return 'Serve';
-  if (paddle.abilityArmed) return 'Armed';
-  if (paddle.abilityRemaining) return Math.ceil(paddle.abilityRemaining) + 's';
+  if (armed) return 'Armed';
+  if (remaining) return Math.ceil(remaining) + 's';
   return 'Used';
 }

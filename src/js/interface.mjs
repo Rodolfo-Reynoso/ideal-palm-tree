@@ -39,6 +39,7 @@ export function showHelp() {
     ['Pong', 'Move with W / S or ↑ / ↓. Aim a return with the edge of the paddle. Double-tap a direction or hold it and press Shift to dash. You move at half speed for a second afterward.'],
     ['Letter paddles', 'Only the strokes hit the ball in Story and Letter practice. On the left, J’s hook curls it up, the middle drives it straight and the cap chops down. N crosses lanes. Y’s fork hits high and its stem hits low. Switch sides in Letter practice to try the other edge of the same letter.'],
     ['Special moves', 'Break the gold block for a 15-second growth boost. In Dingers and All powers, press Space just before contact. Aim straight to avoid a foul. Only solid balls score.'],
+    ['Optional spin', 'In Chapter 6 and All powers, press E or tap Spin after the serve to rotate both letters once per rally. The letters straighten when the timer runs out or the point ends.'],
     ['Letter powers', 'Pick an initial in Play online or Free play → Letter practice. Press E or tap Power once per rally after the serve. The gold block is a separate boost.'],
     ['Online play', 'Join a public court or create a private one. Share the code or copy the link while you’re on court. Both players need to move in a match for the result to count.'],
     ['JoB & OH⁻', 'Move with A / D or ← / →. A centered catch aims at a target. Hit with the edges to steer.'],
