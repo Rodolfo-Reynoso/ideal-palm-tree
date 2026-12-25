@@ -4,7 +4,7 @@ const HTMLWebpackPlugin = require('html-webpack-plugin');
 module.exports = {
     entry: './src/js/index.js',
     output: {
-        filename: 'bundle.js',
+        filename: '[contenthash].js',
         path: path.resolve(__dirname, 'dist'),
         clean: true,
         publicPath: '',
@@ -25,5 +25,5 @@ module.exports = {
         static: false,
         proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false } },
     },
-    plugins: [new HTMLWebpackPlugin({ template: 'src/template.html' })],
+    plugins: [new HTMLWebpackPlugin({ template: 'src/template.html', inject: false })],
 };

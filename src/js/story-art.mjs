@@ -31,7 +31,7 @@ export function createStoryArt(canvas) {
     const level = flow?.sceneLevel ?? chapters[chapter];
     scene = { chapter, typeface, level, line: flow?.line, alone: flow?.showOpponent === false };
     typeset();
-    document.fonts.ready.then(typeset);
+    if (document.fonts.status === 'loading') document.fonts.ready.then(typeset);
   }
 
   function typeset() {

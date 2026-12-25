@@ -47,12 +47,33 @@ const input = createInput(window, {
   isPlaying: () => currentGame()?.phase === 'playing',
 });
 
-bindMenu();
-bindCourt();
-goHome();
-openInvite();
-window.addEventListener('hashchange', openInvite);
-requestAnimationFrame(frame);
+startGame().catch(error => {
+  console.error(error);
+  setText('load-message', 'Couldn’t start the game.');
+  get('retry').hidden = false;
+});
+
+async function startGame() {
+  bindMenu();
+  bindCourt();
+  const chapter = updateMenu(progress);
+  await waitForCoverFonts();
+  cover.setScene(chapter, progress.typeface);
+  document.documentElement.removeAttribute('data-loading');
+  openInvite();
+  window.addEventListener('hashchange', openInvite);
+  requestAnimationFrame(frame);
+}
+
+async function waitForCoverFonts() {
+  // Lay out the saved typeface before asking which fonts are still loading.
+  get('menu').getBoundingClientRect();
+  // A stalled font should never keep the player out of the game.
+  let timeout;
+  const fallback = new Promise(resolve => { timeout = setTimeout(resolve, 6000); });
+  await Promise.race([document.fonts.ready, fallback]);
+  clearTimeout(timeout);
+}
 
 function openInvite() {
   const invite = inviteCode(location.hash);

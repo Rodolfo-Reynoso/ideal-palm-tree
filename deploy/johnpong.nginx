@@ -1,6 +1,13 @@
 limit_req_zone $binary_remote_addr zone=johnpong_join:1m rate=2r/s;
 limit_req_zone $binary_remote_addr zone=johnpong_controls:1m rate=80r/s;
 
+# Only content-addressed files can safely outlive a release.
+map $uri $johnpong_cache {
+    default "no-cache";
+    ~^/api/ "";
+    "~^/[0-9a-f]{20}\.(js|woff2?|mp3)$" "public, max-age=31536000, immutable";
+}
+
 server {
     listen 80;
     listen [::]:80;
@@ -31,7 +38,7 @@ server {
     index index.html;
     gzip_types application/javascript image/svg+xml;
     add_header X-Content-Type-Options nosniff always;
-    add_header Cache-Control "no-cache";
+    add_header Cache-Control $johnpong_cache;
     add_header Referrer-Policy no-referrer always;
 
     # Keep the join stream open while discontinuing dropped clients promptly.

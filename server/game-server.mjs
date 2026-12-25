@@ -206,7 +206,9 @@ async function serveAsset(path, response) {
   }
   try {
     const data = await readFile(new URL('../dist/' + file, import.meta.url));
-    response.writeHead(200, { 'Content-Type': type }).end(data);
+    const fingerprinted = /^[0-9a-f]{20}\.(js|woff2?|mp3)$/.test(file);
+    const cache = fingerprinted ? 'public, max-age=31536000, immutable' : 'no-cache';
+    response.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache }).end(data);
   } catch {
     response.writeHead(404).end();
   }

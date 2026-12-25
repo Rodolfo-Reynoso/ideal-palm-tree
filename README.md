@@ -53,7 +53,7 @@ npm start
 
 Open http://127.0.0.1:8080. Start builds the production client and serves both static files and online courts. Configure the server with HOST, PORT, MAX_PLAYERS (default 32) and JOHN_PONG_DB (default `data/players.sqlite`). Use a writable persistent location outside the web root. Tests use isolated databases. For development, leave this server running and start `npm run dev` in a second terminal. The development client on port 8081 proxies online requests to port 8080.
 
-`npm run test:browser` needs Chrome installed or a supported Playwright browser channel set with BROWSER_CHANNEL. It builds the game and checks the actual canvas, story controls, small layouts and two browser sessions against a temporary loopback server.
+`npm run test:browser` needs Chrome installed or a supported Playwright browser channel set with BROWSER_CHANNEL. It builds the game and checks slow starts, failed downloads, repeat visits, the canvas, story controls, small layouts and two browser sessions against a temporary loopback server.
 
 ## Design and deployment
 
@@ -65,4 +65,5 @@ Open http://127.0.0.1:8080. Start builds the production client and serves both s
 - `letters.mjs` defines the picker descriptions and implements the letter abilities. `roster.mjs` shares nickname and initial rules with the server. `lobby.mjs` handles entry and standings. `court-display.mjs` presents invites, powers and challengers.
 - `server/courts.mjs` pairs players, runs the simulation and starts automatic rematches after three seconds. The server streams updates and releases seats after two minutes without control changes. `server/records.mjs` writes both sides of each completed human match together in SQLite.
 - `npm run build` produces the static files in `dist/`. To host online play, keep `server/` and `src/js/game/` alongside that directory and run `npm run serve` or `node server/index.mjs`. Only the contents of `dist/` belong in the web root.
+- The first frame lives in `src/template.html` so the browser can draw it before downloading the game. Request the game script before the cover fonts. Revalidate the HTML on each visit and cache files with content hashes for a year. Keep the previous release’s assets available during a switch so an in-flight page can finish loading.
 - The example systemd and Nginx files in `deploy/` use a release symlink at `/opt/johnpong/current`, a separate Node runtime, and an existing HTTPS certificate. Forward the original Host and X-Forwarded-Proto headers and disable buffering on online requests. The service stores player records and the cookie signing key in `/var/lib/johnpong/players.sqlite` across releases. Restart the service when switching releases. Active matches are in memory and will end on restart.

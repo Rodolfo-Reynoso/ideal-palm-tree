@@ -12,6 +12,9 @@ let browser;
 
 try {
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  await checkSlowStart();
+  await checkFailedStart();
+  await checkReturnVisit();
   const first = await openGame({ hasTouch: true });
   await checkWarmupAndPause(first);
   await checkLetterPreview(first);
@@ -24,7 +27,7 @@ try {
   await checkPrivateMatch(first, second);
   await checkRankedMatch(first, second);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for solo play, optional spin, small screens, drop-in play, private invites, powers and standings.');
+  console.log('Browser checks passed for startup, solo play, optional spin, small screens, drop-in play, private invites, powers and standings.');
 } finally {
   await browser?.close();
   server.close();
@@ -38,6 +41,61 @@ async function openGame(options) {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   return page;
+}
+
+async function checkSlowStart() {
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce' });
+  const script = Promise.withResolvers();
+  const fonts = Promise.withResolvers();
+  await page.route('**/*.js', async route => { await script.promise; await route.continue(); });
+  await page.route(/\.woff2?$/, async route => { await fonts.promise; await route.continue(); });
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.locator('#menu').waitFor({ state: 'attached' });
+  await checkLoadingFrame(page);
+
+  script.resolve();
+  await page.waitForFunction(() => document.fonts.status === 'loading' && document.documentElement.dataset.typeface);
+  await checkLoadingFrame(page);
+  fonts.resolve();
+  await page.locator('#story').waitFor();
+  assert.equal(await page.isVisible('#loading'), false);
+  assert.equal(await page.evaluate(() => document.fonts.check('400 32px "Archivo Black"')), true);
+  await page.click('#story');
+  await page.locator('#skip').waitFor();
+  await page.close();
+}
+
+async function checkLoadingFrame(page) {
+  assert.equal(await page.isVisible('#loading svg'), true);
+  assert.equal(await page.isVisible('#home'), false);
+  assert.equal(await page.isVisible('#story'), false);
+  assert.equal(await page.isVisible('#retry'), false);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(16, 23, 37)');
+}
+
+async function checkFailedStart() {
+  const page = await browser.newPage();
+  await page.route('**/*.js', route => route.abort(), { times: 1 });
+  await page.goto(url);
+  await page.locator('#retry').waitFor({ timeout: 3000 });
+  assert.equal(await page.isVisible('#story'), false);
+  await page.click('#retry');
+  await page.locator('#story').waitFor();
+  await page.close();
+}
+
+async function checkReturnVisit() {
+  const page = await openGame();
+  const entry = await page.goto(url);
+  assert.equal(entry.headers()['cache-control'], 'no-cache');
+  await page.locator('#story').waitFor();
+  const assets = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(item => /\.(js|woff2?)$/.test(item.name))
+    .map(item => ({ name: item.name, bytes: item.transferSize })));
+  assert.ok(assets.some(asset => asset.name.endsWith('.js')));
+  assert.ok(assets.some(asset => asset.name.endsWith('.woff2')));
+  for (const asset of assets) assert.equal(asset.bytes, 0, asset.name + ' should be cached');
+  await page.close();
 }
 
 async function checkWarmupAndPause(page) {
