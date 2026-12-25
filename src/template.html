@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fff6de">
+  <meta name="theme-color" content="#101725">
   <title>John Pong</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect rx='12' width='48' height='48' fill='%23162237'/%3E%3Cpath d='M15 10h21v7h-4v12a11 11 0 0 1-22 0h8a3 3 0 0 0 6 0V17h-9' fill='%23ffca44'/%3E%3C/svg%3E">
 </head>
@@ -13,6 +13,7 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
   <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9c0-4 7-4 6 0 0 2-3 2-3 4m0 3v.1"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8Z"/></symbol>
@@ -29,26 +30,31 @@
     John Pong
   </button>
   <nav aria-label="Game options">
-    <button id="help" class="plain"><svg><use href="#info"/></svg>How to play</button>
+    <button id="help" class="plain" aria-label="How to play"><svg><use href="#info"/></svg><span>How to play</span></button>
+    <button id="music" class="square" aria-label="Story music" aria-pressed="true" title="Story music"><svg><use href="#note"/></svg></button>
     <button id="audio" class="square" aria-label="Sound on" aria-pressed="true"><svg><use href="#sound"/></svg></button>
     <button id="fullscreen" class="square" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
   </nav>
 </header>
 <main>
   <section class="start-screen" id="menu" aria-label="Main menu">
-    <div class="cover"><img id="mascot" alt="J running onto the court with a paddle and a flying ball" draggable="false"></div>
-    <div class="menu-body">
-      <h1 aria-label="John Pong"><span>JOHN</span><span>PONG</span></h1>
-      <div class="choices">
-        <button class="game-button primary" id="story"><svg><use href="#play"/></svg><span>Story mode</span><svg><use href="#arrow"/></svg></button>
-        <button class="game-button" id="choose-free"><svg><use href="#free"/></svg>Free play<svg><use href="#arrow"/></svg></button>
-        <button class="game-button" id="choose-online"><svg><use href="#globe"/></svg>Play online<svg><use href="#arrow"/></svg></button>
-        <div class="library">
-          <button class="plain chapter-link" id="chapters"><svg><use href="#book"/></svg>Chapters <span id="tally"></span></button>
-          <button class="plain" id="rankings"><svg><use href="#cup"/></svg>Leaderboard</button>
-        </div>
+    <div class="book-cover">
+      <div class="cover-copy">
+        <div class="folio" id="record"></div>
+        <h1 aria-label="John Pong"><span>John</span><span>Pong</span></h1>
+        <p id="excerpt"></p>
       </div>
+      <div class="story-actions">
+        <button id="story"><span>Begin story</span><svg><use href="#arrow"/></svg></button>
+        <button class="plain" id="chapters"><svg><use href="#book"/></svg>Chapters <span id="tally"></span></button>
+      </div>
+      <nav class="side-games" aria-label="Other ways to play">
+        <button id="choose-free"><svg><use href="#free"/></svg>Free play</button>
+        <button id="choose-online"><svg><use href="#globe"/></svg>Play online</button>
+        <button id="rankings"><svg><use href="#cup"/></svg>Leaderboard</button>
+      </nav>
     </div>
+    <canvas class="frontispiece" width="1600" height="1280" id="cover" aria-hidden="true"></canvas>
   </section>
   <section class="game" id="game" hidden aria-label="Game court">
     <div class="court">
@@ -64,6 +70,7 @@
         </div>
       </div>
       <div id="panel" class="panel" hidden>
+        <canvas width="1200" height="960" id="stage" aria-hidden="true" hidden></canvas>
         <div class="card">
           <span class="tag" id="kicker"></span>
           <h2 id="scene-title"></h2>
@@ -86,6 +93,7 @@
         <input id="link-text" readonly aria-label="Invitation link" hidden>
       </div>
       <div class="instructions">
+        <p id="setting" hidden></p>
         <p id="objective"></p>
         <div id="power-readout" hidden>
           <button class="game-button primary" id="activate">
@@ -115,9 +123,13 @@
   </section>
 </main>
 <footer id="menu-footer">
-  <label class="difficulty"><span>Difficulty</span><select id="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
-  <div class="pattern" aria-hidden="true"></div>
-  <span class="record" id="record"></span>
+  <span class="credit">Inspired by <cite>Thomas Was Alone</cite></span>
+  <div class="typefaces" role="group" aria-label="Choose a typeface">
+    <button data-face="sans" aria-pressed="true" title="Space Grotesk and Archivo Black">Sans</button>
+    <button data-face="serif" aria-pressed="false" title="Fraunces">Serif</button>
+    <button data-face="mono" aria-pressed="false" title="JetBrains Mono">Mono</button>
+  </div>
+  <label class="difficulty"><span>Difficulty</span><select aria-label="Difficulty" id="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
 </footer>
 <template id="player-entry">
   <form id="profile" autocomplete="off">

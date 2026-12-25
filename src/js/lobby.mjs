@@ -5,7 +5,7 @@ import { abilities } from './game/letters.mjs';
 import { alphabet, initials, isNickname } from './game/roster.mjs';
 import { normalizeCode, readPlayer, rememberPlayer } from './player.mjs';
 
-export function choosePlayer({ storage, join, practice, invite = '' }) {
+export function choosePlayer({ storage, join, practice, invite = '', typeface = 'sans' }) {
   const content = openModal(practice ? 'Free play' : 'Play online', practice ? 'Letter practice' : 'Pick your player');
   get('modal').dataset.view = 'profile';
   content.append(get('player-entry').content.cloneNode(true));
@@ -22,7 +22,7 @@ export function choosePlayer({ storage, join, practice, invite = '' }) {
     }
     get('bounce-guide').dataset.side = side;
     setText('bounce-hint', bounceHint(letter, side));
-    drawReturnPreview(get('bounce-preview'), letter, side);
+    drawReturnPreview(get('bounce-preview'), letter, side, typeface);
   }
 
   function paintChoice() {

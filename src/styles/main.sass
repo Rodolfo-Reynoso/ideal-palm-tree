@@ -70,7 +70,7 @@ button
 .masthead
   min-height: 82px
   border-bottom: 2px solid $ink
-nav
+.masthead nav
   gap: 12px
   .plain
     margin-right: 10px
@@ -112,46 +112,6 @@ main
   display: grid
   align-items: center
   flex: 1
-.start-screen
-  display: grid
-  grid-template-columns: 57% 36%
-  gap: 2%
-  width: min(100%, 131svh, 1150px)
-  margin: 0 auto
-  align-items: center
-  padding: 4vh 0
-.cover img
-  display: block
-  width: 100%
-  user-select: none
-  animation: arrival .42s ease-out both
-@keyframes arrival
-  from
-    transform: translate(-24px, 7px) rotate(-4deg)
-    opacity: .7
-.menu-body
-  display: grid
-  justify-items: center
-  gap: min(4.4svh, 40px)
-h1
-  font: 400 min(10vw, 14.5svh, 127px)/.78 $logo
-  letter-spacing: -.072em
-  text-align: center
-  transform: skew(-9deg) rotate(-4deg)
-  margin: 0 0 .08em -.07em
-  paint-order: stroke fill
-  -webkit-text-stroke: .075em $ink
-  color: #fffef5
-  text-shadow: -.046em .068em 0 $ink
-  span
-    display: block
-    &:last-child
-      color: $red
-      position: relative
-.choices
-  width: 94%
-  display: grid
-  gap: clamp(12px, 1.9svh, 19px)
 .game-button
   padding: 0 22px
   gap: 16px
@@ -166,33 +126,15 @@ h1
   svg
     width: 25px
     height: 25px
-.choices .game-button svg:last-child
-  margin-left: auto
 .primary
   background-color: $yellow
   &:hover
     background-color: #ffd761
-.chapter-link
-  justify-self: center
-  gap: 10px
-  font-weight: 700
-  letter-spacing: -.3px
-  span
-    font-size: 12px
-    padding: 3px 8px
-    border-radius: 10px
-    color: $paper
-    background: $ink
 footer
   min-height: 75px
   border-top: 2px solid $ink
   font-weight: 700
   font-size: 14px
-.pattern
-  background: repeating-linear-gradient(115deg,$ink 0px 4px, transparent 4px 9px)
-  height: 12px
-  flex: 1
-  opacity: .18
 .difficulty
   gap: 12px
   select
@@ -200,11 +142,6 @@ footer
     border-radius: 6px
     border: 2px solid $ink
     background: $paper
-.record
-  white-space: pre
-  text-transform: uppercase
-  letter-spacing: 1px
-  font: 900 18px/1 $display
 dialog
   margin: auto
   width: min(91%, 450px)
@@ -293,36 +230,7 @@ h2
   background: #0d132b87
   padding: 12px
   overflow-y: auto
-  &.dialogue
-    background: transparent
-    .card
-      width: 68%
-      position: relative
-      text-align: left
-      &:before
-        content: ''
-        position: absolute
-        top: 46%
-        width: 22px
-        height: 22px
-        background: inherit
-        border: 3px solid $ink
-        border-width: 0 0 3px 3px
-        transform: rotate(45deg)
-        left: -14px
-    &[data-side="right"] .card:before
-      left: auto
-      right: -14px
-      transform: rotate(225deg)
-    .tag
-      float: right
-      margin-top: 10px
-    h2
-      color: #a13121
-    .game-button
-      width: auto
-      margin-left: auto
-      display: flex
+
 .card
   background: $paper
   width: min(89%, 406px)
@@ -431,25 +339,6 @@ h2
       min-height: 36px
       min-width: 36px
       padding: 5px
-  .start-screen
-    width: 100%
-    padding: 2svh 0
-    grid-template-columns: 47% 49%
-    gap: 4%
-    align-items: center
-  .menu-body
-    display: contents
-  h1
-    font-size: 12vw
-  .cover
-    align-self: center
-    width: 116%
-    margin-left: -5%
-  .choices
-    grid-column: 1/-1
-    width: min(94%, 385px)
-    justify-self: center
-    margin-top: 12px
   .game-button
     font-size: 23px
   footer
@@ -458,8 +347,6 @@ h2
     min-height: 63px
   .difficulty
     gap: 7px
-  .record
-    font-size: 15px
   .game
     align-self: center
     grid-template-columns: min(91vw, calc(100svh - 295px))
@@ -503,19 +390,6 @@ h2
     min-height: 48px
   .brand
     font-size: 18px
-  .start-screen
-    width: 100%
-    grid-template-columns: 49% 42%
-    padding: 12px 0
-  .cover
-    width: min(100%, 71svh)
-    margin: auto
-  .choices
-    gap: 10px
-  h1
-    font-size: 12svh
-  .menu-body
-    gap: 15px
   .game-button
     font-size: 18px
     min-height: 39px
@@ -565,18 +439,7 @@ h2
       margin: 5px 0 -4px
       font-size: 13px
       min-height: 26px
-  .panel.dialogue .card
-    width: 67%
-    overflow: visible
-    &:before
-      width: 14px
-      height: 14px
-      left: -10px
-  .panel.dialogue[data-side="right"] .card:before
-    right: -10px
-  .panel.dialogue .card p
-    max-height: 21svh
-    overflow-y: auto
+
 @media (max-height: 650px) and (orientation: portrait)
   .game
     padding-block: 9px
@@ -602,21 +465,11 @@ h2
   #active-effects
     margin: 3px 0
     font-size: 13px
-  .start-screen
-    gap: 6px
-    grid-template-columns: 49% 49%
-  .choices
-    gap: 10px
   .game-button
     min-height: 44px
 @media (max-width: 390px)
   footer
     gap: 5px
-    .pattern
-      display: none
-  .record
-    letter-spacing: 0
-    font-size: 14px
   .brand
     font-size: 15px
     svg
@@ -655,15 +508,6 @@ h2
     gap: 6px
     .square
       font-size: 13px
-  .start-screen
-    grid-template-columns: 45% 48%
-    padding: 8px 0
-  .choices
-    gap: 8px
-  .menu-body
-    gap: 10px
-  .chapter-link
-    min-height: 28px
   .game-button
     padding: 2px 12px
     font-size: 17px
@@ -680,20 +524,6 @@ h2
         margin: 4px 0 8px
   footer
     min-height: 45px
-  @media (max-height: 380px)
-    .start-screen
-      grid-template-columns: 40% 53%
-      gap: 6%
-    .menu-body
-      gap: 8px
-    h1
-      display: flex
-      gap: .18em
-      font-size: 10.5svh
-      margin-bottom: 5px
-      transform: skew(-9deg) rotate(-2deg)
-    .cover
-      width: min(100%, 65svh)
 @media (prefers-reduced-motion: reduce)
   *, *::before, *::after
     animation: none !important

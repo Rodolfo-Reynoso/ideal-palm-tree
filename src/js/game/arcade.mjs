@@ -12,14 +12,14 @@ const SETTINGS = {
   hard:   { lives: 2, width: 120, speed: 410, bossSpeed: 125, assist: 0.20 },
 };
 
-export function createArcade({ kind, difficulty = 'normal', random = Math.random }) {
+export function createArcade({ kind, difficulty = 'normal', random = Math.random, typeface = 'sans' }) {
   if (kind !== 'job' && kind !== 'boss') throw new RangeError('Unknown arcade chapter');
   const settings = SETTINGS[difficulty] ?? SETTINGS.normal;
-  const state = createCourt(kind, settings);
+  const state = createCourt(kind, settings, typeface);
 
   function action(name) {
     if (name === 'restart') {
-      Object.assign(state, createCourt(kind, settings), { phase: 'ready' });
+      Object.assign(state, createCourt(kind, settings, typeface), { phase: 'ready' });
     } else if (name === 'start' && state.phase === 'intro') {
       state.phase = 'ready';
     } else if (name === 'start' && state.phase === 'ready') {
@@ -51,13 +51,13 @@ export function createArcade({ kind, difficulty = 'normal', random = Math.random
   return { state, action, step };
 }
 
-function createCourt(kind, settings) {
+function createCourt(kind, settings, typeface) {
   const width = settings.width;
   const height = width * 0.55;
-  const paddle = { x: (WIDTH - width) / 2, y: HEIGHT - height - 12, width, height };
+  const paddle = { x: (WIDTH - width) / 2, y: HEIGHT - height - 12, width, height, typeface };
   const boss = kind === 'boss' ? {
     x: 215, y: CEILING + 8, width: 220, height: 86,
-    hp: 3, maxHp: 3, flash: 0, vx: settings.bossSpeed,
+    hp: 3, maxHp: 3, flash: 0, vx: settings.bossSpeed, typeface,
   } : null;
   const bricks = boss ? [] : createPackages();
   const total = boss ? boss.maxHp : bricks.length;

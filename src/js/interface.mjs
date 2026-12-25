@@ -1,6 +1,8 @@
 import archivoLicense from '@fontsource/archivo-black/LICENSE';
 import barlowLicense from '@fontsource/barlow-condensed/LICENSE';
 import spaceLicense from '@fontsource/space-grotesk/LICENSE';
+import serifLicense from '@fontsource/fraunces/LICENSE';
+import monoLicense from '@fontsource/jetbrains-mono/LICENSE';
 import { abilities } from './game/letters.mjs';
 import { chapters, freePlayRules } from './game/story.mjs';
 
@@ -12,15 +14,25 @@ export function setText(id, value) {
   if (target.textContent !== value) target.textContent = value;
 }
 
-export function updateMenu({ cleared, difficulty, sound }) {
+export function updateMenu({ cleared, difficulty, sound, music, typeface, pendingWin }) {
   get('difficulty').value = difficulty;
-  const hasNext = cleared > 0 && cleared < chapters.length;
-  get('story').querySelector('span').textContent = hasNext ? 'Continue story' : 'Story mode';
+  document.documentElement.dataset.typeface = typeface;
+  for (const button of document.querySelectorAll('[data-face]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.face === typeface));
+  }
+  const complete = cleared === chapters.length && pendingWin === undefined;
+  const chapter = pendingWin ?? cleared % chapters.length;
+  const action = complete ? 'Replay story' : cleared ? 'Continue story' : 'Begin story';
+  get('story').querySelector('span').textContent = action;
   setText('tally', pad(cleared) + ' / 06');
-  setText('record', cleared === chapters.length ? 'Story complete' : 'Chapter ' + pad(cleared + 1) + '  /  ' + chapters[cleared].title);
+  setText('record', complete ? 'All six chapters complete' : 'Chapter ' + pad(chapter + 1) + '   /   ' + chapters[chapter].subtitle);
+  setText('excerpt', '“' + (complete ? 'Same time tomorrow?' : chapters[chapter].excerpt) + '”');
+  get('music').setAttribute('aria-pressed', String(music));
+  get('music').title = music ? 'Mute story music' : 'Enable story music';
   get('audio').setAttribute('aria-pressed', String(sound));
   get('audio').setAttribute('aria-label', sound ? 'Mute sound' : 'Turn on sound');
   get('audio').querySelector('use').setAttribute('href', sound ? '#sound' : '#muted');
+  return chapter;
 }
 
 export function openModal(tag, title) {
@@ -36,6 +48,7 @@ export function openModal(tag, title) {
 export function showHelp() {
   const content = openModal('Field guide', 'How to play');
   const sections = [
+    ['Story', 'Help J find a name across six chapters. Choose Sans, Serif or Mono on the cover to change the type and the playable strokes. The music note toggles the score. The speaker mutes all sound.'],
     ['Pong', 'Move with W / S or ↑ / ↓. Aim a return with the edge of the paddle. Double-tap a direction or hold it and press Shift to dash. You move at half speed for a second afterward.'],
     ['Letter paddles', 'Only the strokes hit the ball in Story and Letter practice. On the left, J’s hook curls it up, the middle drives it straight and the cap chops down. N crosses lanes. Y’s fork hits high and its stem hits low. Switch sides in Letter practice to try the other edge of the same letter.'],
     ['Special moves', 'Break the gold block for a 15-second growth boost. In Dingers and All powers, press Space just before contact. Aim straight to avoid a foul. Only solid balls score.'],
@@ -57,7 +70,7 @@ export function showHelp() {
   const title = document.createElement('summary');
   title.textContent = 'Font licenses';
   const licenses = document.createElement('small');
-  licenses.textContent = [archivoLicense, barlowLicense, spaceLicense].join('\n\n');
+  licenses.textContent = [archivoLicense, barlowLicense, spaceLicense, serifLicense, monoLicense].join('\n\n');
   credits.append(title, licenses);
   content.append(credits);
 }
@@ -97,6 +110,7 @@ export function showRules(choose, practice) {
 
 export function showPanel({ tag, title, copy, label, action, extra, alternate, speaker }) {
   get('panel').hidden = false;
+  get('stage').hidden = !speaker;
   get('panel').classList.toggle('dialogue', !!speaker);
   get('panel').dataset.side = speaker === 'J' || speaker === 'JohN' ? 'left' : 'right';
   setText('kicker', tag);
@@ -119,7 +133,7 @@ export function sceneContent(flow, act, home) {
     const { text, speaker } = flow.line;
     return {
       tag: pad(line + 1) + ' / ' + pad(level[conversation].length), title: speaker,
-      copy: text, label: 'Continue →', speaker, action: () => act('advance'),
+      copy: text, label: flow.line.prompt || 'Continue →', speaker, action: () => act('advance'),
     };
   }
   if (match.state.phase === 'paused') {
@@ -136,11 +150,11 @@ export function sceneContent(flow, act, home) {
   }
   if (stage === 'cleared') {
     const next = chapters[chapter + 1];
-    return { tag: 'Chapter clear', title: level.title, copy: 'Up next — ' + next.subtitle,
+    return { tag: 'Chapter clear', title: flow.sceneLevel.title, copy: 'Up next — ' + next.subtitle,
       label: 'Next · ' + next.title, action: () => act('next'), extra: 'Replay chapter', alternate: () => act('restart') };
   }
   if (stage === 'complete') {
-    return { tag: 'All six chapters cleared', title: 'JohN', copy: 'One letter at a time. One more game?',
+    return { tag: 'The end', title: 'JohN', copy: 'On Thursday, two balls arrive in the mail. Each says “Just in case.”',
       label: 'Main menu', action: home, extra: 'Replay story', alternate: () => act('replay') };
   }
   if (stage === 'retry') {
@@ -155,11 +169,13 @@ export function sceneContent(flow, act, home) {
 }
 
 export function updateSidebar(level, mode, chapter, practice) {
+  get('game').dataset.mode = mode;
   const arcade = !!level.kind;
   const swing = ['dinger', 'mix'].includes(level.power);
   const heading = mode === 'story' ? 'Chapter ' + pad(chapter + 1) + ' / 06' : mode === 'online' ? 'Online' : 'Free play';
   setText('chapter-number', level.practiceSide ? 'Letter practice' : practice ? 'Warm-up' : heading);
   setText('chapter-title', level.title);
+  setText('setting', level.setting || '');
   const standardFreePlay = mode === 'freeplay' && !level.practiceSide;
   setText('subtitle', standardFreePlay ? 'First to ' + level.targetScore : level.subtitle);
   setText('objective', practice ? 'Move J. Aim with the stem, or catch the ball on the hook to scoop it up.' : level.objective);

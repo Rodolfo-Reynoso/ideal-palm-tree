@@ -49,9 +49,13 @@ function playRound(flow, controller = chaseBall) {
   assert.fail(`${flow.level.title} did not leave ${stage} within 60 seconds`);
 }
 
-test('the full campaign plays through the tutorial and six distinct chapters to the JohN reveal', () => {
+for (const typeface of ['sans', 'serif', 'mono']) {
+  test('all six chapters lead to the JohN reveal in ' + typeface, () => completeStory(typeface));
+}
+
+function completeStory(typeface) {
   const clears = [];
-  const flow = createIntro({ random: predictableServe, onClear: index => clears.push(index) });
+  const flow = createIntro({ typeface, random: predictableServe, onClear: index => clears.push(index) });
   assert.deepEqual(chapters.map(level => level.id), chapterOrder);
   for (const [index, chapter] of chapterOrder.entries()) {
     assert.equal(flow.level.id, chapter);
@@ -72,7 +76,11 @@ test('the full campaign plays through the tutorial and six distinct chapters to 
     assert.equal(clears[index], index);
     if (game.kind) assert.equal(game.remaining, 0);
     else assert.equal(game.scores.left, chapter === 'john' ? 3 : 2);
-    if (chapter === 'oh') assert.equal(flow.line.speaker, 'OH');
+    if (chapter === 'oh') {
+      assert.equal(flow.line.speaker, 'OH');
+      assert.equal(flow.sceneLevel.title, 'OH');
+      assert.equal(flow.sceneLevel.opponentInitial, 'OH');
+    }
     if (chapter === 'john') assert.equal(flow.level.win.at(-1).speaker, 'JohN');
     flow.action('next');
     assert.equal(flow.state.stage, 'dialogue');
@@ -86,7 +94,7 @@ test('the full campaign plays through the tutorial and six distinct chapters to 
   assert.equal(flow.state.stage, 'dialogue');
   assert.equal(flow.state.conversation, 'opening');
   assert.deepEqual(clears, [0, 1, 2, 3, 4, 5]);
-});
+}
 
 test('Chapter 6 keeps J and N upright through every serve, return and swing without a spin input', () => {
   const flow = createIntro({ chapter: 5, random: predictableServe });
@@ -153,7 +161,7 @@ test('every free play rule can finish and restart without advancing the story', 
 test('saved chapter progress, sound and difficulty survive a new session', () => {
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
-  const progress = { cleared: 3, difficulty: 'hard', sound: false };
+  const progress = { cleared: 3, difficulty: 'hard', sound: false, music: false, typeface: 'mono' };
   assert.equal(saveProgress(storage, progress), true);
   const loaded = loadProgress(storage);
   assert.deepEqual(loaded, progress);
@@ -164,13 +172,35 @@ test('saved chapter progress, sound and difficulty survive a new session', () =>
   assert.equal(loadProgress(storage).cleared, chapters.length);
 });
 
+test('existing Chapter 6 saves keep their settings and ignore stale victory bookmarks', () => {
+  const previous = { cleared: 5, difficulty: 'hard', sound: false };
+  for (const pendingWin of [undefined, -1, 1, 5, '4']) {
+    const storage = { getItem: () => JSON.stringify({ ...previous, pendingWin }) };
+    assert.deepEqual(loadProgress(storage), { ...previous, music: true, typeface: 'sans' });
+  }
+});
+
+test('a bookmarked victory returns to the scene without replaying the match or awarding a second win', () => {
+  for (const chapter of chapters.keys()) {
+    const saved = { cleared: chapter + 1, pendingWin: chapter };
+    const progress = loadProgress({ getItem: () => JSON.stringify(saved) });
+    const flow = createIntro({ chapter: progress.pendingWin, resumeWin: true, onClear: assert.fail });
+    const ball = { ...flow.match.state.ball };
+    flow.action('start');
+    flow.step(1);
+    assert.deepEqual(flow.match.state.ball, ball);
+    readDialogue(flow, 'win');
+    assert.equal(flow.state.stage, chapter === chapters.length - 1 ? 'complete' : 'cleared');
+  }
+});
+
 test('invalid and unavailable storage cannot block a new campaign or select a missing chapter', () => {
-  const defaults = { cleared: 0, difficulty: 'normal', sound: true };
+  const defaults = { cleared: 0, difficulty: 'normal', sound: true, music: true, typeface: 'sans' };
   const denied = () => { throw new Error('Storage unavailable'); };
   assert.equal(saveProgress({ setItem: denied }, defaults), false);
   assert.deepEqual(loadProgress({ getItem: denied }), defaults);
   assert.deepEqual(loadProgress({ getItem: () => '{' }), defaults);
-  const invalid = { cleared: -3, difficulty: 'missing', sound: 'false' };
+  const invalid = { cleared: -3, difficulty: 'missing', sound: 'false', music: 0, typeface: 'unknown' };
   assert.deepEqual(loadProgress({ getItem: () => JSON.stringify(invalid) }), defaults);
   assert.equal(loadProgress({ getItem: () => '{"cleared":90}' }).cleared, chapters.length);
 });

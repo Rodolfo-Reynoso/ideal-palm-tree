@@ -1,10 +1,14 @@
 // The silhouette is exactly the union of the same round-ended strokes
 // the ball touches. The inset highlight stays inside that silhouette.
-function traceLetter(c, shape) {
-  c.beginPath();
+function paintStrokes(c, shape, inset) {
   for (const path of shape.strokes) {
-    c.moveTo(path[0].x, path[0].y);
-    for (let i = 1; i < path.length; i++) c.lineTo(path[i].x, path[i].y);
+    const radius = path[0].radius;
+    const lift = radius * inset;
+    c.beginPath();
+    c.moveTo(path[0].x, path[0].y - lift);
+    for (let i = 1; i < path.length; i++) c.lineTo(path[i].x, path[i].y - lift);
+    c.lineWidth = (radius - lift) * 2;
+    c.stroke();
   }
 }
 
@@ -17,16 +21,11 @@ export function paintLetter(c, shape, colors, glowing = false) {
     c.shadowColor = colors.face;
     c.shadowBlur = 17;
   }
-  traceLetter(c, shape);
-  c.lineWidth = shape.radius * 2;
   c.strokeStyle = colors.edge;
-  c.stroke();
+  paintStrokes(c, shape, 0);
   c.shadowBlur = 0;
-  c.translate(0, -shape.radius * 0.16);
-  traceLetter(c, shape);
-  c.lineWidth = shape.radius * 1.68;
   c.strokeStyle = colors.face;
-  c.stroke();
+  paintStrokes(c, shape, 0.16);
   c.restore();
 }
 

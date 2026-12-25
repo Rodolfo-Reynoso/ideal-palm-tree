@@ -119,7 +119,7 @@ function drawRally(c, state, level, { showOpponent, showScores, showObstacle, pl
   if (showOpponent) drawPaddle(c, state.right, players?.right.letter || level.opponentInitial, sky);
 }
 
-function drawPackages(c, bricks) {
+function drawPackages(c, bricks, remaining) {
   for (const brick of bricks) {
     if (!brick.active) continue;
     box(c, brick, brick.row ? '#e69048' : '#eeb96a', 4);
@@ -128,6 +128,10 @@ function drawPackages(c, bricks) {
     c.fillStyle = '#fff6d9';
     c.fillRect(brick.x + 88, brick.y + 11, 36, 24);
     c.fillStyle = dark;
+    if (remaining === 1) {
+      label(c, 'TO J', brick.x + brick.width / 2, brick.y + brick.height / 2, 28, dark);
+      continue;
+    }
     for (const mark of [0, 3, 5, 9, 13, 15, 19, 22]) c.fillRect(brick.x + 93 + mark, brick.y + 16, 1.8, 14);
     label(c, '↑↑', brick.x + 25, brick.y + 23, 23, dark);
   }
@@ -150,7 +154,7 @@ function drawArcade(c, state) {
   label(c, title + '   ' + state.remaining + ' / ' + state.total, 147, 51, 33, yellow);
   label(c, 'LIVES   ' + state.lives + ' / ' + state.maxLives, 516, 51, 33, paper);
   if (state.boss) drawBoss(c, state.boss);
-  else drawPackages(c, state.bricks);
+  else drawPackages(c, state.bricks, state.remaining);
   paintLetter(c, placeArcadeJ(state.paddle), coral);
 }
 
@@ -227,6 +231,11 @@ export function render(c, state, level, options = {}) {
     if (state.impact) paintImpact(c, state, options.motion);
     if (options.motion) drawMotion(c, state.ball, state.dingerSide);
     drawBall(c, state.ball, false, state.dingerSide);
+    if (level.id === 'jon') {
+      const { x, y, width } = state.ball;
+      c.fillStyle = '#c0843f';
+      c.fillRect(x + width / 4, y + width * 0.36, width / 2, width * 0.23);
+    }
     drawServe(c, state);
   }
   c.restore();

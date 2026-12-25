@@ -18,6 +18,7 @@ try {
   await checkRightPractice(first);
   await checkSmallScreens(first);
   await checkFinale();
+  await checkStoryBookmark();
   const second = await openGame();
   await checkHandoff(first, second);
   await checkPrivateMatch(first, second);
@@ -50,7 +51,7 @@ async function checkWarmupAndPause(page) {
   await page.locator('#pause').waitFor();
   const start = await paddleCenter(page);
   const hookPixels = await page.evaluate(() => {
-    const c = document.querySelector('canvas').getContext('2d');
+    const c = document.querySelector('.canvas').getContext('2d');
     const colorAt = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data).slice(0, 3);
     return { stem: colorAt(82, 325), hook: colorAt(28, 349), opening: colorAt(28, 325) };
   });
@@ -74,7 +75,7 @@ async function checkWarmupAndPause(page) {
 // Read the painted orange paddle. A moving ball or internal simulation value
 // cannot satisfy the control check if the player sees a frozen court.
 function locatePaddle(threshold) {
-  const context = document.querySelector('canvas').getContext('2d');
+  const context = document.querySelector('.canvas').getContext('2d');
   // Read J's upright in Story and the edge of the standard online paddle.
   const x = document.querySelector('#game').classList.contains('networked') ? 20 : 82;
   const strip = context.getImageData(x, 0, 1, 650).data;
@@ -131,7 +132,7 @@ async function checkRightPractice(page) {
   await page.keyboard.down('ArrowUp');
   // Only the mint J's upright can paint this spot above its starting position.
   await page.waitForFunction(() => {
-    const context = document.querySelector('canvas').getContext('2d');
+    const context = document.querySelector('.canvas').getContext('2d');
     const [r, g, b] = context.getImageData(622, 246, 1, 1).data;
     return r === 100 && g === 220 && b === 205;
   });
@@ -147,7 +148,7 @@ async function checkSmallScreens(page) {
     await page.click('#choose-free');
     await page.locator('.option').filter({ hasText: 'All powers' }).click();
     await page.click('#primary');
-    for (const selector of ['canvas', '#pause', '#leave', '#swing', '#power-touch']) {
+    for (const selector of ['.canvas', '#pause', '#leave', '#swing', '#power-touch']) {
       const item = page.locator(selector);
       await item.waitFor();
       const box = await item.boundingBox();
@@ -192,6 +193,41 @@ async function checkFinale() {
   assert.doesNotMatch(await page.textContent('#active-effects'), /Spin/);
   await page.click('#activate');
   await page.locator('#active-effects').filter({ hasText: /Spin [1-4]s/ }).waitFor();
+  await page.close();
+}
+
+async function checkStoryBookmark() {
+  const page = await openGame({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+  assert.equal(await page.textContent('#menu-footer .credit'), 'Inspired by Thomas Was Alone');
+  await page.click('[data-face=serif]');
+  await page.click('#music');
+  await page.evaluate(() => {
+    const key = 'john-pong:campaign:1';
+    const preferences = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ ...preferences, cleared: 6, pendingWin: 5 }));
+  });
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.getAttribute('[data-face=serif]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#music', 'aria-pressed'), 'false');
+  assert.equal(await page.getAttribute('#audio', 'aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Continue story' }).click();
+  await page.click('#primary');
+  await page.click('#primary');
+  const readBook = () => page.locator('#stage').evaluate(canvas => canvas.toDataURL());
+  const unsigned = await readBook();
+  await page.getByRole('button', { name: 'Sign the book' }).click();
+  assert.equal(await page.textContent('#scene-title'), 'JohN');
+  assert.ok(await readBook() !== unsigned, 'The player’s name should appear in the book');
+  await page.click('#primary');
+  await page.click('#primary');
+  await page.getByRole('button', { name: 'Close the book' }).click();
+  await page.click('#primary');
+  await page.reload();
+  assert.equal(await page.textContent('#story span'), 'Replay story');
+  const progress = await page.evaluate(() => JSON.parse(localStorage.getItem('john-pong:campaign:1')));
+  assert.equal(progress.cleared, 6);
+  assert.equal(progress.pendingWin, undefined);
   await page.close();
 }
 

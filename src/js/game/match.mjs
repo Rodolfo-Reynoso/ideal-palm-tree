@@ -13,12 +13,12 @@ const BASE_HEIGHT = 104;
 const PLAYER_SPEED = 370;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-function createPaddle(side, glyph) {
+function createPaddle(side, glyph, typeface) {
   const width = glyph ? letterWidth : 44;
   const height = glyph ? letterHeight : BASE_HEIGHT;
   const x = side === 'left' ? 18 : WIDTH - width - 18;
   const paddle = { x, y: (HEIGHT - height) / 2, width, height, boostRemaining: 0 };
-  if (glyph) paddle.glyph = glyph;
+  if (glyph) Object.assign(paddle, { glyph, typeface });
   return paddle;
 }
 
@@ -37,13 +37,14 @@ function circleContact(ball, rect, touching = false) {
 
 export function createMatch({
   targetScore = 2, random = Math.random, practice = false, power = 'grow', difficulty = 'normal', letters = null,
-  paddleLetters = {},
+  paddleLetters = {}, typeface = 'sans',
 } = {}) {
   const contacts = new Set();
   const bots = { left: createOpponent(difficulty), right: createOpponent(difficulty) };
   const hasBlock = !practice && (power === 'grow' || power === 'mix');
   const state = { phase: 'intro',
-    left: createPaddle('left', paddleLetters.left), right: createPaddle('right', paddleLetters.right),
+    left: createPaddle('left', paddleLetters.left, typeface),
+    right: createPaddle('right', paddleLetters.right, typeface),
     ball: { x: 313, y: 313, width: 24, height: 24, vx: 0, vy: 0 },
     obstacle: { x: 280, y: 170, width: 90, height: 28, hits: 3, active: hasBlock },
     power: practice ? 'none' : power, difficulty, notice: '', noticeRemaining: 0,
@@ -90,8 +91,8 @@ export function createMatch({
   }
 
   function restart() {
-    Object.assign(state.left, createPaddle('left', paddleLetters.left));
-    Object.assign(state.right, createPaddle('right', paddleLetters.right));
+    Object.assign(state.left, createPaddle('left', paddleLetters.left, typeface));
+    Object.assign(state.right, createPaddle('right', paddleLetters.right, typeface));
     state.scores.left = state.scores.right = 0;
     state.obstacle.active = hasBlock;
     state.obstacle.hits = 3;
@@ -375,7 +376,9 @@ export function createMatch({
     while (remaining > 1e-9 && state.phase === 'playing') {
       const b = state.ball;
       const speed = Math.hypot(b.vx, b.vy);
-      const safeTravel = Math.min(b.width, b.height) / 4;
+      // Sample the same two-pixel intervals used to check the way out of a
+      // letter. A fast ball can otherwise skim past the tip of a fine serif.
+      const safeTravel = state.left.glyph || state.right.glyph ? 2 : Math.min(b.width, b.height) / 4;
       const dt = Math.min(remaining, 1 / 240, safeTravel / Math.max(speed, 1));
       tick(dt, controllers);
       remaining -= dt;

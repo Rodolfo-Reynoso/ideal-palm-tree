@@ -2,9 +2,15 @@ import '@fontsource/archivo-black/latin-400.css';
 import '@fontsource/barlow-condensed/latin-900.css';
 import '@fontsource/space-grotesk/latin-500.css';
 import '@fontsource/space-grotesk/latin-700.css';
+import '@fontsource/fraunces/latin-500.css';
+import '@fontsource/fraunces/latin-900.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/jetbrains-mono/latin-800.css';
 import '../styles/main.sass';
 import '../styles/online.sass';
-import mascot from '../art/ace.svg';
+import '../styles/story.sass';
+import scoreUrl from '../audio/room-for-one-more.mp3';
+import { createStoryArt } from './story-art.mjs';
 import { canvas, c } from './components/config';
 import { createIntro } from './game/intro.mjs';
 import { chapters, level } from './game/story.mjs';
@@ -23,7 +29,9 @@ import { get, setText, updateMenu, showHelp, showChapters, showRules,
 let storage;
 try { storage = window.localStorage; } catch { /* Session-only progress. */ }
 const progress = loadProgress(storage);
-const audio = createSound(progress);
+const audio = createSound(progress, scoreUrl);
+const cover = createStoryArt(get('cover'));
+const stageArt = createStoryArt(get('stage'));
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let flow, connection, remote, lastScene, dragTarget;
 let previousTime = performance.now();
@@ -39,7 +47,6 @@ const input = createInput(window, {
   isPlaying: () => currentGame()?.phase === 'playing',
 });
 
-get('mascot').src = mascot;
 bindMenu();
 bindCourt();
 goHome();
@@ -63,8 +70,14 @@ function playerSide() {
 }
 
 function storePreferences() {
-  updateMenu(progress);
+  refreshCover();
+  audio.syncScore(flow);
   if (!saveProgress(storage, progress)) setText('record', 'Progress saved for this session');
+}
+
+function refreshCover() {
+  const chapter = updateMenu(progress);
+  if (get('game').hidden) cover.setScene(chapter, progress.typeface);
 }
 
 function bindMenu() {
@@ -73,12 +86,16 @@ function bindMenu() {
   document.addEventListener('click', event => {
     if (event.target.closest('button')) audio.select();
   });
-  get('story').onclick = () => startSolo({ chapter: progress.cleared % chapters.length });
+  get('story').onclick = () => startSolo({
+    chapter: progress.pendingWin ?? progress.cleared % chapters.length,
+    resumeWin: progress.pendingWin !== undefined,
+  });
   get('chapters').onclick = () => showChapters(progress.cleared, chapter => startSolo({ chapter }));
   get('choose-free').onclick = () => showRules(
     exhibition => startSolo({ exhibition }),
     () => choosePlayer({
-      storage, practice: (letter, practiceSide) => startSolo({ exhibition: 'grow', letter, practiceSide }),
+      storage, typeface: progress.typeface,
+      practice: (letter, practiceSide) => startSolo({ exhibition: 'grow', letter, practiceSide }),
     }),
   );
   get('choose-online').onclick = () => choosePlayer({ storage, join: joinCourt });
@@ -95,6 +112,17 @@ function bindMenu() {
   };
   get('difficulty').onchange = event => {
     progress.difficulty = event.target.value;
+    storePreferences();
+  };
+  for (const button of document.querySelectorAll('[data-face]')) {
+    button.onclick = () => {
+      progress.typeface = button.dataset.face;
+      storePreferences();
+    };
+  }
+  get('music').onclick = () => {
+    progress.music = !progress.music;
+    audio.unlock();
     storePreferences();
   };
   get('audio').onclick = () => {
@@ -148,7 +176,10 @@ function bindCourt() {
     if (canvas.hasPointerCapture(event.pointerId)) aimAtPointer(event);
   };
   canvas.onlostpointercapture = () => { dragTarget = undefined; };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hold();
+    audio.syncScore(flow);
+  });
   window.addEventListener('pagehide', () => { if (connection) goHome(); });
   get('ball-speed').hidden = !new URLSearchParams(location.search).has('debug');
 }
@@ -186,6 +217,7 @@ function showCourt(visible) {
   get('menu').hidden = visible;
   get('menu-footer').hidden = visible;
   get('game').hidden = !visible;
+  get('setting').hidden = true;
   get('panel').hidden = true;
   get('touch').hidden = true;
   get('skip').hidden = true;
@@ -199,13 +231,16 @@ function goHome() {
   connection?.close();
   flow = remote = connection = undefined;
   showCourt(false);
-  updateMenu(progress);
+  audio.syncScore(undefined);
+  refreshCover();
 }
 
 function startSolo(options) {
   showCourt(true);
-  flow = createIntro({ ...options, difficulty: progress.difficulty, onClear: index => {
-    progress.cleared = Math.max(progress.cleared, index + 1);
+  flow = createIntro({ ...options, typeface: progress.typeface, difficulty: progress.difficulty, onClear: index => {
+    if (index < progress.cleared) return;
+    progress.cleared = index + 1;
+    progress.pendingWin = index;
     storePreferences();
   } });
   updateScene();
@@ -259,13 +294,20 @@ function updateScene() {
   if (key === lastScene) return;
   lastScene = key;
   releaseControls();
-  updateSidebar(flow.level, mode, chapter, game.practice);
+  audio.syncScore(flow);
+  if (progress.pendingWin === chapter && mode === 'story' && (stage === 'complete' || stage === 'cleared')) {
+    delete progress.pendingWin;
+    storePreferences();
+  }
+  updateSidebar(flow.sceneLevel, mode, chapter, game.practice);
   const playing = game.phase === 'playing';
   get('skip').hidden = !(stage === 'practice-ready' || stage === 'practice' ||
     (stage === 'dialogue' && ['opening', 'afterPractice'].includes(conversation)));
   get('pause').hidden = !playing;
   get('touch').hidden = !playing;
   const scene = sceneContent(flow, act, goHome);
+  if (flow.line) stageArt.setScene(chapter, progress.typeface, flow);
+  get('setting').hidden = !flow.line;
   if (scene) return showPanel(scene);
   get('panel').hidden = true;
   document.activeElement?.blur();
@@ -281,6 +323,7 @@ function frame(now) {
     updateScene();
   } else if (remote) connection.send(direction());
   if (currentGame()) paintGame();
+  else if (!get('menu').hidden && !reducedMotion.matches && !get('modal').open) cover.animate(now);
   requestAnimationFrame(frame);
 }
 

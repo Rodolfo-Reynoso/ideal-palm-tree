@@ -23,15 +23,16 @@ function makeLetterPractice(level, letter, side) {
 }
 
 export function createIntro({ random = Math.random, difficulty = 'normal', chapter = 0,
-  exhibition, letter, practiceSide = 'left', onClear = () => {} } = {}) {
+  exhibition, letter, practiceSide = 'left', typeface = 'sans', onClear = () => {}, resumeWin = false } = {}) {
   const state = { chapter, mode: 'story', stage: 'dialogue', conversation: 'opening',
     line: 0, practiceMoved: false, returnsBeforeMovement: 0 };
   let level = chapters[chapter];
   let match = prepare();
   if (exhibition) startExhibition(exhibition);
+  else if (resumeWin) talk('win');
 
   function prepare(practice = false) {
-    const options = { ...level, random, difficulty, practice };
+    const options = { ...level, random, difficulty, practice, typeface };
     if (!level.kind && state.mode === 'story') {
       options.paddleLetters = { left: level.playerInitial || 'J', right: level.opponentInitial };
     }
@@ -141,6 +142,10 @@ export function createIntro({ random = Math.random, difficulty = 'normal', chapt
     get playerSide() { return level.practiceSide ?? 'left'; },
     get match() { return match; },
     get level() { return level; },
+    get sceneLevel() {
+      if (state.conversation === 'win' && level.afterWin) return { ...level, ...level.afterWin };
+      return level;
+    },
     get line() { return state.stage === 'dialogue' ? level[state.conversation][state.line] : null; },
     get showOpponent() {
       return !(state.chapter === 0 && state.stage === 'dialogue' && state.conversation === 'opening' && state.line === 0);

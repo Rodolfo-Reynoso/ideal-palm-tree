@@ -16,6 +16,8 @@
   "dependencies": {
     "@fontsource/archivo-black": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/fraunces": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@fontsource/space-grotesk": "^5.3.1",
     "normalize.css": "^8.0.1",
     "sass": "^1.69.5",

@@ -6,14 +6,14 @@ const still = { left: () => 0, right: () => 0 };
 
 // Sample real serves into the upper, middle and lower strokes. The guide
 // stays accurate as the shapes and their angles change during playtesting.
-export function drawReturnPreview(canvas, glyph, side) {
+export function drawReturnPreview(canvas, glyph, side, typeface = 'sans') {
   const c = canvas.getContext('2d');
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.save();
   // Move the viewport rather than flipping the letter or reusing a left-side path.
   const left = side === 'left';
   c.translate(left ? 0 : canvas.width - WIDTH, (canvas.height - HEIGHT) / 2);
-  const game = createMatch({ paddleLetters: { [side]: glyph }, power: 'none', random: () => 0.5 });
+  const game = createMatch({ paddleLetters: { [side]: glyph }, typeface, power: 'none', random: () => 0.5 });
   paintLetter(c, placeLetter(game.state[side]), left ? coral : mint);
   for (const height of [0.14, 0.5, 0.86]) traceReturn(c, game, side, height);
   c.restore();

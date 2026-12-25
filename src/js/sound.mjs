@@ -1,11 +1,28 @@
-export function createSound(preferences) {
-  let audio;
+import { createStoryScore } from './story-score.mjs';
+
+export function createSound(preferences, scoreUrl) {
+  let audio, score, story;
   let last;
 
   function unlock() {
     if (!preferences.sound || !window.AudioContext) return;
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    if (!audio) {
+      try { audio = new window.AudioContext(); } catch { return; }
+      if (scoreUrl) score = createStoryScore(audio, scoreUrl);
+      syncScore(story);
+    }
+    if (audio.state === 'suspended' || audio.state === 'interrupted') audio.resume().catch(() => {});
+  }
+
+  function syncScore(flow) {
+    story = flow?.state.mode === 'story' ? flow : undefined;
+    if (!score) return;
+    const audible = preferences.sound && preferences.music !== false && !document.hidden;
+    return score.sync(audible ? story : undefined);
+  }
+
+  function select() {
+    if (!story) tone(690);
   }
 
   function tone(frequency, length = 0.07, delay = 0, type = 'triangle') {
@@ -46,5 +63,5 @@ export function createSound(preferences) {
     [196, 294, 392, 587, 784].forEach((note, i) => tone(note, 0.25, i * 0.075, 'triangle'));
   }
 
-  return { unlock, watch, challenger, select: () => tone(690), reset: () => { last = null; } };
+  return { unlock, syncScore, watch, challenger, select, reset: () => { last = null; } };
 }

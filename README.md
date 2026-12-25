@@ -2,7 +2,15 @@
 
 [Play John Pong](https://johnpong.boredpotatoe.com/)
 
-A letter called J is missing the rest of a name. Play six chapters, try a rule in Free Play, or join a live two-player court. Story wins, difficulty and sound settings stay in the current browser when local storage is available.
+N has left three spaces after J’s name in the court book. **Begin story** to find out why. Six playable chapters lead from a first serve to a night shift, a ball in the mail and a return to Court One. Free Play and online courts are available from the cover.
+
+## Story, type and music
+
+Choose **Sans** (Archivo Black and Space Grotesk), **Serif** (Fraunces) or **Mono** (JetBrains Mono) on the cover. Each choice changes the lettering in the scenes and the playable strokes in Story and Letter practice. A serif can catch a ball. The game draws the characters, scenery and motion with type and canvas code.
+
+The original score *Room for One More* was created with Sound. Its four movements start in Chapters 1, 2, 4 and 6. The music starts when you enter Story, dips during rallies and fades down on pause. The music note toggles the score. The speaker mutes all sound.
+
+The browser keeps chapter wins, difficulty, typeface and audio settings when storage is available. **Continue story** returns to the last unread victory scene if you leave after a new win. **Chapters** lets you replay earlier scenes without losing your place.
 
 ## Play
 
@@ -51,7 +59,8 @@ Open http://127.0.0.1:8080. Start builds the production client and serves both s
 
 - Chapter definitions and Free Play rules live in `src/js/game/story.mjs`. The campaign in `intro.mjs` chooses a court, pauses for dialogue and handles retries and clears.
 - `match.mjs` controls the rally. `powers.mjs` manages timed abilities and `opponent.mjs` samples the ball at difficulty-dependent intervals. `arcade.mjs` drives the parcel and boss encounters.
-- `alphabet-strokes.mjs` defines each letter once. `letter-shapes.mjs` positions its strokes and tests the ball against them. `letter-art.mjs` draws those strokes. Tune passive shots and hints in `letter-rebounds.mjs`. The picker previews them by running the match simulation.
+- `alphabet-strokes.mjs` and `paddle-typefaces.mjs` define the three alphabets. `letter-shapes.mjs` positions the strokes and tests the ball against them. `letter-art.mjs` draws those strokes. Tune passive shots and hints in `letter-rebounds.mjs`. The picker previews them by running the match simulation.
+- `story-art.mjs` draws the cover, chapter scenes and court book. `story-score.mjs` loads the recording on demand and crossfades between movements.
 - `render.mjs` draws the game. `interface.mjs` supplies the menu and scene content. `index.js` connects browser controls, sound, progress and network sessions.
 - `letters.mjs` defines the picker descriptions and implements the letter abilities. `roster.mjs` shares nickname and initial rules with the server. `lobby.mjs` handles entry and standings. `court-display.mjs` presents invites, powers and challengers.
 - `server/courts.mjs` pairs players, runs the simulation and starts automatic rematches after three seconds. The server streams updates and releases seats after two minutes without control changes. `server/records.mjs` writes both sides of each completed human match together in SQLite.
