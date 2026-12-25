@@ -54,6 +54,7 @@ startGame().catch(error => {
 });
 
 async function startGame() {
+  preventTouchSelection();
   bindMenu();
   bindCourt();
   const chapter = updateMenu(progress);
@@ -63,6 +64,20 @@ async function startGame() {
   openInvite();
   window.addEventListener('hashchange', openInvite);
   requestAnimationFrame(frame);
+}
+
+function preventTouchSelection() {
+  const touchScreen = window.matchMedia('(any-pointer: coarse), (hover: none)');
+  function keepGestureInGame(event) {
+    if (!touchScreen.matches && event.pointerType !== 'touch') return;
+    // Nicknames, room codes and the manual copy field need native editing commands.
+    if (event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+  }
+
+  document.addEventListener('selectstart', keepGestureInGame);
+  document.addEventListener('dragstart', keepGestureInGame);
+  document.addEventListener('contextmenu', keepGestureInGame);
 }
 
 async function waitForCoverFonts() {

@@ -19,6 +19,18 @@
     #loading strong { letter-spacing: .2em; padding-left: .2em }
     #loading button { color: #101725; background: #ffcf79; font: inherit; padding: 10px 18px;
       border: 0; border-radius: 6px; margin-top: 16px; cursor: pointer }
+    /* Protect every touch surface from the first frame, including text beside the court. */
+    @media (any-pointer: coarse), (hover: none) {
+      * {
+        -webkit-user-select: none; user-select: none;
+        -webkit-touch-callout: none; -webkit-user-drag: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      input {
+        -webkit-user-select: text; user-select: text;
+        -webkit-touch-callout: default;
+      }
+    }
     @media (prefers-reduced-motion: no-preference) {
       #loading circle { animation: rally 1.2s linear infinite alternate }
       @keyframes rally {

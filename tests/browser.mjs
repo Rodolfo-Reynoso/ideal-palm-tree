@@ -15,6 +15,7 @@ try {
   await checkSlowStart();
   await checkFailedStart();
   await checkReturnVisit();
+  await checkMobileSelection();
   const first = await openGame({ hasTouch: true });
   await checkWarmupAndPause(first);
   await checkLetterPreview(first);
@@ -27,7 +28,7 @@ try {
   await checkPrivateMatch(first, second);
   await checkRankedMatch(first, second);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for startup, solo play, optional spin, small screens, drop-in play, private invites, powers and standings.');
+  console.log('Browser checks passed for startup, touch gestures, solo play, optional spin, small screens, drop-in play, private invites, powers and standings.');
 } finally {
   await browser?.close();
   server.close();
@@ -96,6 +97,50 @@ async function checkReturnVisit() {
   assert.ok(assets.some(asset => asset.name.endsWith('.woff2')));
   for (const asset of assets) assert.equal(asset.bytes, 0, asset.name + ' should be cached');
   await page.close();
+}
+
+async function checkMobileSelection() {
+  const page = await openGame({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await checkGameText(page, '#excerpt');
+  await page.tap('#choose-online');
+  await page.fill('#nickname', 'Jo');
+  await page.tap('#join-code');
+  await page.fill('#invite-code', 'ABCDEFGH');
+  for (const field of ['#nickname', '#invite-code']) {
+    const editable = await page.locator(field).evaluate(input =>
+      input.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true })));
+    assert.ok(editable, 'Native paste should work in ' + field);
+  }
+  await page.click('#close');
+  await page.tap('#story');
+  await checkGameText(page, '#scene-copy');
+  await page.tap('#skip');
+  await page.tap('#primary');
+  await checkGameText(page, '#chapter-title');
+  await checkGameText(page, '#objective');
+
+  const start = await paddleCenter(page);
+  const court = await page.locator('.canvas').boundingBox();
+  const x = court.x + court.width / 2;
+  const client = await page.context().newCDPSession(page);
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: court.y + court.height / 2 }] });
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: court.y - 5 }] });
+  await page.waitForFunction(locatePaddle, start - 20);
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await page.evaluate(() => window.getSelection().toString()), '');
+  await page.close();
+}
+
+async function checkGameText(page, selector) {
+  const label = page.locator(selector);
+  const selection = await label.evaluate(element => getComputedStyle(element).userSelect);
+  assert.equal(selection, 'none', selector);
+  const box = await label.boundingBox();
+  await page.mouse.move(box.x + 5, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 4, box.y + box.height - 4, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => window.getSelection().toString()), '', selector);
 }
 
 async function checkWarmupAndPause(page) {
